@@ -31,6 +31,11 @@ article,dialog{--accent:#6840e6;border:1px solid #eae6f1;background:white;border
 .carousel .shown{opacity:1}
 .carousel button{position:absolute;top:calc(50% - 22px);height:44px;width:36px;color:white;font-size:28px;background:#17142b99;border-radius:0 22px 22px 0}
 .carousel button+button{right:0;border-radius:22px 0 0 22px}
+.carousel button.play{top:5px;right:5px;border-radius:50%;width:34px;height:34px;font-size:14px;background:#151126cf}
+header p{margin-bottom:16px}
+header .offer{max-width:390px;margin:auto;background:linear-gradient(115deg,#5636d7,#8333df);box-shadow:0 6px 16px #6934e535;min-height:50px;font-size:clamp(13px,3.8vw,16px)}
+.saving{font-size:13px;color:#615b71;margin:12px auto 24px}
+.info .stats{min-height:22px}
 .dots{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:#0008;border-radius:18px}
 .dots i{width:6px;height:6px;border-radius:8px;background:#ffffff80}
 .dots .active{width:14px;background:white}

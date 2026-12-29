@@ -25,8 +25,16 @@ function checkoutScript(){
 }
 function Carousel(){
   const [index,set]=useState(0)
+  const [paused,pause]=useState(true)
+  useEffect(()=>{pause(matchMedia('(prefers-reduced-motion: reduce)').matches)},[])
+  useEffect(()=>{
+    if(paused)return
+    const timer=setInterval(()=>{if(!document.hidden)set(i=>(i+1)%slides.length)},3600)
+    return ()=>clearInterval(timer)
+  },[paused])
   const start=useRef(0)
   function slide(i:number){
+    pause(true)
     const next=(i+3)%3
     set(next)
     try{localStorage.setItem('drift.slide',String(next))}catch{}
@@ -37,6 +45,7 @@ function Carousel(){
     {slides.map((s,i)=><img key={s.id} src={s.image} alt={s.name} aria-hidden={i!==index} className={i===index?'shown':''}/>)}
     <button aria-label="Previous design" onClick={()=>slide(index-1)}>‹</button>
     <button aria-label="Next design" onClick={()=>slide(index+1)}>›</button>
+    <button className="play" aria-label={paused?'Play slideshow':'Pause slideshow'} onClick={()=>pause(!paused)}>{paused?'▶':'Ⅱ'}</button>
     <div className="dots">{slides.map((s,i)=><i key={s.id} className={index===i?'active':''}/>)}</div>
   </div>
 }
@@ -49,6 +58,7 @@ export default function Store(){
   const modal=useRef<HTMLDialogElement>(null)
   const product=products.find(p=>p.id===selected)
   const rating=stats.find(s=>s.id===selected)?.mine
+  const bundle=stats.find(s=>s.id==='all')
   async function refresh(){
     try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
   }
@@ -87,7 +97,7 @@ export default function Store(){
   }
   return <>
     <header>
-      <div className="avatar"><img src="/cloud.svg" width="78" height="78" alt=""/><span>✦</span></div>
+      <div className="avatar"><img src="/profile.jpeg" width="78" height="78" alt=""/><span>✦</span></div>
       <h1>Clouddrift<span>.h</span></h1>
       <nav>
         <a href="https://www.instagram.com/clouddrift.h?avpt=MWh0bzZtbTFwMmRqYg==" target="_blank" rel="noreferrer">
@@ -95,7 +105,11 @@ export default function Store(){
         <a href="https://youtube.com/@cirrocodes?si=-UDIPDLV8_H7w5WZ" target="_blank" rel="noreferrer">
           <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#f22"/><path fill="white" d="M10 8v8l6-4z"/></svg>YouTube</a>
       </nav>
-      <p>I spent hours turning code into these animations. Skip the blank screen, explore the source, and <strong>make it yours.</strong></p>
+      <p>I spent hours coding every bloom, wingbeat and snowfall. Get the full source code and <strong>make it yours.</strong></p>
+      <button className="cta offer" disabled={!bundle||!!busy} onClick={()=>bundle?.owned?show('all'):buy(products[0])}>
+        {bundle?.owned?'Download all 3 ↓':busy==='all'?'Opening checkout…':<>Buy all 3 source code projects · ₹49 <span>→</span></>}
+      </button>
+      <div className="saving">{!bundle?.owned&&<><strong>Save ₹38</strong> · </>}One download · No signup</div>
     </header>
     <main>{products.map((p,i)=>{
       const s=stats.find(x=>x.id===p.id)
@@ -107,9 +121,9 @@ export default function Store(){
         <div className="info">
           <h2>{p.name}{!i&&<del>₹87</del>}</h2>
           {preview&&<strong style={{fontSize:11}}>Sample data</strong>}
-          <div className="stats"><span>★</span> {preview?['4.9','5.0','4.9','4.8'][i]:s?.stars?.toFixed(1)??'—'} <i/> {preview?['20+','10+','50+','15+'][i]:s?.buyers??'…'} bought</div>
+          <div className="stats">{preview||s?.buyers?<>{(preview||s?.stars)&&<><span>★</span> {preview?['5.0','5.0','5.0','4.8'][i]:s?.stars?.toFixed(1)} <i/></>} Bought by {preview?['150+','10+','60+','100+'][i]:s?.buyers}</>:i?'Full source code':'3 complete projects'}</div>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>Buy ₹{p.price} <span>↗</span></>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 3'} · ₹{p.price}</>}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
         </div>
