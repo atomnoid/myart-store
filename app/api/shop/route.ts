@@ -5,7 +5,7 @@ import {type Stats,products} from '../../../lib/products'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
-const origin=process.env.SITE_ORIGIN || 'http://localhost:3000'
+const origin=process.env.SITE_ORIGIN?.trim().replace(/\/$/,'') || 'http://localhost:3000'
 const secure=origin.startsWith('https://')
 const cookie=secure?'__Host-drift':'drift'
 const key=process.env.RAZORPAY_KEY_ID || ''
@@ -52,11 +52,12 @@ async function razor(path:string,body?:object){
   if(!res.ok) throw Error('Provider unavailable')
   return res.json()
 }
-async function reconcile(payment:string,order:string,owner?:string){
+async function reconcile(payment:string,order:string,owner?:string,item?:string,signature?:string){
   if(!/^pay_[a-zA-Z0-9]+$/.test(payment))return error('Invalid payment')
   const row=await db('lookup',{id:order})
   if(!row)return owner?error('Unknown order',403):json({ignored:true})
-  if(owner && row.owner!==owner)return error('Wrong session',403)
+  if(owner && (row.owner!==owner || row.item!==item || !signed(row.id+'|'+payment,signature,secret)))
+    return error('Invalid checkout',403)
   const p=await razor('payments/'+payment)
   if(p.id!==payment || p.order_id!==row.id || p.currency!=='INR' || p.amount!==row.amount)
     return error('Payment mismatch',403)
@@ -70,8 +71,10 @@ export async function POST(req:NextRequest){
   try{
     const hook=req.nextUrl.searchParams.has('webhook')
     if(!hook && req.headers.get('origin')!==origin)return error('Invalid origin',403)
+    if(!hook && !req.headers.get('content-type')?.startsWith('application/json'))return error('JSON required',415)
     if(Number(req.headers.get('content-length'))>65536)return error('Too large',413)
     const raw=await req.text()
+    if(Buffer.byteLength(raw)>65536)return error('Too large',413)
     if(hook && !signed(raw,req.headers.get('x-razorpay-signature'),webhook))return error('Invalid signature',403)
     const body=JSON.parse(raw)
     if(hook){
@@ -96,14 +99,16 @@ export async function POST(req:NextRequest){
     if(!configured||!key||!secret||!webhook||(!secure && key.startsWith('rzp_live_')))return error('Checkout is not configured yet.',503)
     if(body.action==='verify'){
       const {razorpay_order_id:o,razorpay_payment_id:pay,razorpay_signature:s}=body
-      if(!signed(o+'|'+pay,s,secret))return error('Invalid signature',403)
-      return await reconcile(pay,o,owner)
+      if(typeof o!=='string'||typeof pay!=='string'||!signed(o+'|'+pay,s,secret))return error('Invalid signature',403)
+      return await reconcile(pay,o,owner,p.id,s)
     }
     if(body.action!=='order'||await db('owns',{owner,item:p.id}))return error('Order unavailable')
     if(!await db('limit',{owner}))return error('Try again in a minute.',429)
     await Promise.all(products.filter(x=>p.id==='all'||x.id===p.id).map(x=>download(x.file)))
     const amount=p.price*100
     const order=await razor('orders',{amount,currency:'INR',receipt:randomBytes(16).toString('hex')})
+    if(order.amount!==amount || order.currency!=='INR' || !/^order_[a-zA-Z0-9]+$/.test(order.id))
+      return error('Invalid checkout order',502)
     await db('order',{id:order.id,owner,item:p.id,amount})
     return json({key,order_id:order.id,amount})
   }catch{return error('Could not confirm with Razorpay. Refresh to check purchases before retrying.',503)}

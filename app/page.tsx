@@ -7,6 +7,8 @@ declare global {
 }
 const slides=[products[2],products[3],products[1]]
 const api='/api/shop'
+// Seller-reported minimum sales on other platforms. Never grant access from these figures.
+const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30}
 async function request(body?:object){
   const res=await fetch(api,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
   const data=await res.json()
@@ -54,7 +56,6 @@ export default function Store(){
   const [busy,setBusy]=useState('')
   const [message,notify]=useState('')
   const [selected,select]=useState('')
-  const [preview,setPreview]=useState(false)
   const modal=useRef<HTMLDialogElement>(null)
   const product=products.find(p=>p.id===selected)
   const rating=stats.find(s=>s.id===selected)?.mine
@@ -63,7 +64,6 @@ export default function Store(){
     try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
   }
   useEffect(()=>{
-    setPreview(location.search==='?preview=1')
     refresh()
     window.addEventListener('focus',refresh)
     const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
@@ -116,20 +116,23 @@ export default function Store(){
       return <article key={p.id} className={p.id}>
         <div className="art">
           {i?<img src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
-          {i<2 && <b>{i?'New':'Save ₹38'}</b>}
+          {i<2 && <b>{i?'New':'₹49'}</b>}
         </div>
         <div className="info">
           <h2>{i?p.name:<><del>₹87</del>BUY all 3 Source Code</>}</h2>
-          {preview&&<strong style={{fontSize:11}}>Sample data</strong>}
-          <div className="stats">{preview||s?.buyers?<>{(preview||s?.stars)&&<><span>★</span> {preview?['5.0','5.0','5.0','4.8'][i]:s?.stars?.toFixed(1)} <i/></>} Bought by {preview?['150+','10+','60+','100+'][i]:s?.buyers}</>:i?'Full source code':'3 complete projects'}</div>
+          <div className="stats">
+            <div>Creator rating <span>★</span> {p.id==='snow'?'4.8':'5.0'}</div>
+            <div>Bought by {previousSales[p.id]+(s?.buyers??0)}+</div>
+            {s?.stars!=null&&<div>Verified buyers <span>★</span> {s.stars.toFixed(1)}</div>}
+          </div>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'BUY all 3 Source Code'} · ₹{p.price}</>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':i?'Buy code · ₹'+p.price:'BUY All 3 Save ₹38'}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
         </div>
       </article>
     })}</main>
-    <footer>No signup · Payments via Razorpay</footer>
+    <footer>Counts include sales reported by the creator on other platforms.<br/>No signup · Payments via Razorpay</footer>
     {message&&<button role="alert" className="notice" onClick={()=>notify('')}>{message} ×</button>}
     <dialog ref={modal}>
       <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>

@@ -28,5 +28,5 @@ Use npm test for offline Postgres tests with simulated payment and storage APIs.
 
 The browser cookie lasts up to 400 days. Clearing it or switching browsers loses access. Buyers should save their files. Bundle purchases unlock all archives but count and accept ratings only on the bundle. Refunds including partial refunds revoke future downloads. Previously issued links expire after 90 seconds. Downloaded copies cannot be revoked.
 
-For local development use npm run dev with SITE_ORIGIN=http://localhost:3000 and test credentials. The /?preview=1 page labels illustrative counts and uses the same checkout as the main site.
+For local development use npm run dev with SITE_ORIGIN=http://localhost:3000 and test credentials. Cards add seller-reported off-site sales to the store count. Creator scores are separate from verified buyer ratings.
 
