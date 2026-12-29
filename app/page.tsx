@@ -1,6 +1,20 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
 import {products,originals,volume,included,type Stats} from '../lib/products'
+import previews from '../lib/previews.json'
+
+const bannerSizes='(max-width:560px) calc(100vw - 30px), (max-width:742px) calc(100vw - 50px), 692px'
+const cardSizes='(max-width:560px) calc(50vw - 24px), (max-width:742px) calc(50vw - 45px), 326px'
+function Preview({src,alt,active}:{src:string,alt:string,active?:boolean}){
+  const image=previews[src as keyof typeof previews]
+  const hero=src===volume.image
+  return <picture>
+    <source type="image/avif" srcSet={image.avif} sizes={hero?bannerSizes:cardSizes}/>
+    <img src={image.fallback} width={image.width} height={image.height} alt={alt}
+      fetchPriority={hero||src==='/0.jpg'?'high':'auto'} decoding="async"
+      aria-hidden={active===false} className={active?'shown':undefined}/>
+  </picture>
+}
 
 declare global {
   interface Window {Razorpay?:new(options:Record<string,unknown>)=>{open():void}}
@@ -45,7 +59,7 @@ function Carousel(){
   useEffect(()=>{try{set(Math.abs(Number(localStorage.getItem('drift.slide'))%3)||0)}catch{}},[])
   return <div className="carousel" onTouchStart={e=>start.current=e.touches[0].clientX}
     onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>35)slide(index-Math.sign(dx))}}>
-    {slides.map((s,i)=><img key={s.id} src={s.image} alt={s.name} aria-hidden={i!==index} className={i===index?'shown':''}/>)}
+    {slides.map((s,i)=><Preview key={s.id} src={s.image} alt={s.name} active={i===index}/>)}
     <button aria-label="Previous design" onClick={()=>slide(index-1)}>‹</button>
     <button aria-label="Next design" onClick={()=>slide(index+1)}>›</button>
     <button className="play" aria-label={paused?'Play slideshow':'Pause slideshow'} onClick={()=>pause(!paused)}>{paused?'▶':'Ⅱ'}</button>
@@ -109,9 +123,10 @@ export default function Store(){
     catch{modal.current?.close();notify('Rating unavailable. Refresh and try again.')}
   }
   return <>
+    <link rel="preload" as="image" type="image/avif" imageSrcSet={previews['/vol-01.png'].avif} imageSizes={bannerSizes} fetchPriority="high"/>
     <header>
       {process.env.NEXT_PUBLIC_LOCAL_TEST==='1'&&<p><strong>Razorpay Test Mode · No real payments</strong></p>}
-      <div className="avatar"><img src="/profile.jpeg" width="78" height="78" alt=""/><span>✦</span></div>
+      <div className="avatar"><img src={previews['/profile.jpeg'].fallback} width="78" height="78" alt=""/><span>✦</span></div>
       <h1>Clouddrift<span>.h</span></h1>
       <nav>
         <a href="https://www.instagram.com/clouddrift.h?avpt=MWh0bzZtbTFwMmRqYg==" target="_blank" rel="noreferrer">
@@ -123,7 +138,7 @@ export default function Store(){
     </header>
     <main>
       <article className="volume">
-        <img src={volume.image} alt="3D moving patterns and ASCII animations in Three.js and Python" fetchPriority="high"/>
+        <Preview src={volume.image} alt="3D moving patterns and ASCII animations in Three.js and Python"/>
         <div className="pack-info">
           <div className="pack-copy">
             <strong>VOL. 01</strong> <b>SALE · SAVE ₹{volume.mrp-volume.price}</b>
@@ -143,7 +158,7 @@ export default function Store(){
       const s=stats.find(x=>x.id===p.id)
       return <article key={p.id} className={p.id}>
         <div className="art">
-          {i?<img src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
+          {i?<Preview src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
           {i<2 && <b>{i?'New':'₹49'}</b>}
         </div>
         <div className="info">

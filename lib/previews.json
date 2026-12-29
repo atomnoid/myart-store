@@ -1,0 +1,32 @@
+{
+  "/vol-01.png": {
+    "width": 1671,
+    "height": 941,
+    "avif": "/previews/volume-480-119669f6804f.avif 480w, /previews/volume-768-b4d2839d312a.avif 768w, /previews/volume-1080-e09f147b859f.avif 1080w, /previews/volume-1440-ab7d1bdf5f58.avif 1440w",
+    "fallback": "/previews/volume-768-98233a9e5784.webp"
+  },
+  "/0.jpg": {
+    "width": 1080,
+    "height": 1340,
+    "avif": "/previews/night-240-b109b8debf86.avif 240w, /previews/night-384-3e773860ec4f.avif 384w, /previews/night-576-f49a24a56b81.avif 576w, /previews/night-768-f99b16056416.avif 768w",
+    "fallback": "/previews/night-384-60904a1a1518.webp"
+  },
+  "/1.jpg": {
+    "width": 1080,
+    "height": 1243,
+    "avif": "/previews/snow-240-7740e1cde94c.avif 240w, /previews/snow-384-ce6b343a96e2.avif 384w, /previews/snow-576-c158c340ac64.avif 576w, /previews/snow-768-df532664c674.avif 768w",
+    "fallback": "/previews/snow-384-e01a4201580f.webp"
+  },
+  "/2.jpg": {
+    "width": 1080,
+    "height": 1345,
+    "avif": "/previews/bloom-240-427c6c8219ea.avif 240w, /previews/bloom-384-60d8caec6ce9.avif 384w, /previews/bloom-576-10fb92a01b15.avif 576w, /previews/bloom-768-a8397f34f992.avif 768w",
+    "fallback": "/previews/bloom-384-7622acc7f676.webp"
+  },
+  "/profile.jpeg": {
+    "width": 400,
+    "height": 400,
+    "avif": "",
+    "fallback": "/previews/avatar-192-a65cbcfbc380.webp"
+  }
+}
