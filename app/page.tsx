@@ -140,7 +140,7 @@ export default function Store(){
             {s?.stars!=null&&<div>Verified buyers <span>★</span> {s.stars.toFixed(1)}</div>}
           </div>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':i?'Buy code · ₹'+p.price:'BUY All 3 Save ₹38'}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':i?'Buy code · ₹'+p.price:<>Buy all 3 in ₹{p.price} <span>and save ₹38</span></>}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
         </div>

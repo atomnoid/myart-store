@@ -70,6 +70,8 @@ del{float:right;font-size:15px;color:#817a99;font-weight:400}
 footer{line-height:1.6}
 .cta{background:var(--accent);color:white;border-radius:13px;font-weight:bold;width:100%;min-height:46px}
 .cta span{font-size:19px}
+.all .cta{flex-wrap:wrap;gap:0 .3em;line-height:1.2;padding:5px}
+.all .cta span{font-size:inherit;white-space:nowrap}
 .cta:hover,nav a:hover{filter:brightness(.93)}
 .demo,small,.single{font-weight:600;font-size:13px;color:var(--accent);min-height:40px;width:100%;display:flex;align-items:center;justify-content:center}
 .demo:disabled{color:#8a8593}
