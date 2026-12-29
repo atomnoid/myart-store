@@ -7,6 +7,7 @@ declare global {
 }
 const slides=[products[2],products[3],products[1]]
 const api='/api/shop'
+const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
 const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30}
 async function request(body?:object){
@@ -57,6 +58,7 @@ export default function Store(){
   const [message,notify]=useState('')
   const [selected,select]=useState('')
   const modal=useRef<HTMLDialogElement>(null)
+  const confirmBuy=useRef<HTMLDialogElement>(null)
   const product=products.find(p=>p.id===selected)
   const rating=stats.find(s=>s.id===selected)?.mine
   const pack=stats.find(s=>s.id===volume.id)
@@ -64,6 +66,12 @@ export default function Store(){
     try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
   }
   useEffect(()=>{
+    const target=products.find(p=>location.hash==='#buy-'+p.id)
+    if(target && location.origin===liveStore){
+      history.replaceState(null,'',location.pathname)
+      select(target.id)
+      confirmBuy.current?.showModal()
+    }
     refresh()
     window.addEventListener('focus',refresh)
     const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
@@ -72,6 +80,10 @@ export default function Store(){
   function show(id:string){select(id);modal.current?.showModal()}
   async function buy(p:typeof products[number]){
     if(busy)return
+    if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&process.env.NEXT_PUBLIC_LOCAL_TEST!=='1'){
+      location.assign(liveStore+'/#buy-'+p.id)
+      return
+    }
     notify('')
     setBusy(p.id)
     try{
@@ -147,6 +159,16 @@ export default function Store(){
       </article>
     })}</main>
     <footer>No signup · Payments via Razorpay</footer>
+    <dialog ref={confirmBuy}>
+      <button className="close" aria-label="Close" onClick={()=>confirmBuy.current?.close()}>×</button>
+      <h2>{product?.name}</h2>
+      <p>You’re on the live store. Your downloads will be available in this browser after payment.</p>
+      {product&&<button className="cta" disabled={!stats.length||!!busy} onClick={()=>{
+        confirmBuy.current?.close()
+        if(stats.find(s=>s.id===product.id)?.owned)show(product.id)
+        else buy(product)
+      }}>{stats.find(s=>s.id===product.id)?.owned?'Downloads ↓':'Pay ₹'+product.price+' with Razorpay'}</button>}
+    </dialog>
     {message&&<button role="alert" className="notice" onClick={()=>notify('')}>{message} ×</button>}
     <dialog ref={modal}>
       <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>
