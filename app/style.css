@@ -18,6 +18,26 @@ svg{width:17px;height:17px}
 p{color:#615b71;line-height:1.55;margin:18px auto 28px;max-width:480px;text-wrap:balance}
 main{max-width:742px;margin:auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
 article,dialog{--accent:#6840e6;border:1px solid #eae6f1;background:white;border-radius:24px;box-shadow:0 6px 20px #3018670b;padding:8px;min-width:0}
+.volume{grid-column:1/-1;background:linear-gradient(145deg,#fff,#f4efff);border-color:#c9bafa}
+.volume img{display:block;width:100%;border-radius:16px}
+.pack-info,.pack-price{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pack-info{padding:18px 14px 14px}
+.pack-copy{font-size:14px;color:#615b71;line-height:1.5}
+.pack-copy strong,.pack-copy b{font-size:11px;letter-spacing:1px}
+.pack-copy b{background:#d6ffe6;color:#006043;border-radius:20px;padding:5px 9px;margin-left:6px}
+.pack-copy h2{color:#201b32;margin:8px 0 1px}
+.pack-price{flex-direction:column;gap:7px;min-width:186px}
+.pack-price>div{font-size:25px;font-weight:bold;white-space:nowrap}
+.pack-price del{float:none;font-size:13px}
+.pack-price button{background:linear-gradient(115deg,#5636d7,#8333df)}
+@media(max-width:630px){
+ .pack-info{display:block;padding:12px 8px 9px}
+ .pack-copy{font-size:13px}
+ .pack-copy h2{font-size:clamp(18px,5.2vw,22px)}
+ .pack-price{flex-direction:row;margin-top:13px;gap:10px}
+ .pack-price del{display:block}
+ .pack-price button{max-width:210px}
+}
 .all{border-color:#b49aff;background:linear-gradient(white,#f3efff)}
 .night{--accent:#315bea}
 .bloom{--accent:#c5306b}

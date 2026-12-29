@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
-import {products,type Stats} from '../lib/products'
+import {products,originals,volume,included,type Stats} from '../lib/products'
 
 declare global {
   interface Window {Razorpay?:new(options:Record<string,unknown>)=>{open():void}}
@@ -59,7 +59,7 @@ export default function Store(){
   const modal=useRef<HTMLDialogElement>(null)
   const product=products.find(p=>p.id===selected)
   const rating=stats.find(s=>s.id===selected)?.mine
-  const bundle=stats.find(s=>s.id==='all')
+  const pack=stats.find(s=>s.id===volume.id)
   async function refresh(){
     try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
   }
@@ -105,13 +105,27 @@ export default function Store(){
         <a href="https://youtube.com/@cirrocodes?si=-UDIPDLV8_H7w5WZ" target="_blank" rel="noreferrer">
           <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#f22"/><path fill="white" d="M10 8v8l6-4z"/></svg>YouTube</a>
       </nav>
-      <p>I spent hours coding every bloom, wingbeat and snowfall. Get the full source code and <strong>make it yours.</strong></p>
-      <button className="cta offer" disabled={!bundle||!!busy} onClick={()=>bundle?.owned?show('all'):buy(products[0])}>
-        {bundle?.owned?'Download all 3 ↓':busy==='all'?'Opening checkout…':<>BUY all 3 Source Code · ₹49 <span>→</span></>}
-      </button>
-      <div className="saving">{!bundle?.owned&&<><strong>Save ₹38</strong> · </>}One download · No signup</div>
+      <p>I spent hours coding these animations. Explore the source, tweak the details and <strong>make them yours.</strong></p>
     </header>
-    <main>{products.map((p,i)=>{
+    <main>
+      <article className="volume">
+        <img src={volume.image} alt="3D moving patterns and ASCII animations in Three.js and Python" fetchPriority="high"/>
+        <div className="pack-info">
+          <div className="pack-copy">
+            <strong>VOL. 01</strong> <b>SALE · SAVE ₹{volume.mrp-volume.price}</b>
+            <h2>{volume.name}</h2>
+            <div>Full source code · One ZIP · No signup</div>
+            {!!pack?.buyers&&<div>{pack.stars&&<>★ {pack.stars.toFixed(1)} · </>}Bought by {pack.buyers}</div>}
+          </div>
+          <div className="pack-price">
+            <div>₹{volume.price} <del>MRP ₹{volume.mrp}</del></div>
+            <button className="cta" disabled={!pack||!!busy} onClick={()=>pack?.owned?show(volume.id):buy(volume)}>
+              {pack?.owned?'Download ZIP ↓':busy===volume.id?'Opening…':'Buy all 50 · ₹'+volume.price}
+            </button>
+          </div>
+        </div>
+      </article>
+      {originals.map((p,i)=>{
       const s=stats.find(x=>x.id===p.id)
       return <article key={p.id} className={p.id}>
         <div className="art">
@@ -132,13 +146,13 @@ export default function Store(){
         </div>
       </article>
     })}</main>
-    <footer>Counts include sales reported by the creator on other platforms.<br/>No signup · Payments via Razorpay</footer>
+    <footer>No signup · Payments via Razorpay</footer>
     {message&&<button role="alert" className="notice" onClick={()=>notify('')}>{message} ×</button>}
     <dialog ref={modal}>
       <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>
       <h2>{product?.name}</h2>
       <p>Save your files now. You can return on this browser while your purchase cookie is saved.</p>
-      {products.filter(p=>p.id===selected||selected==='all').map(p=>
+      {products.filter(p=>included(selected,p.id)).map(p=>
         <a key={p.id} className={p.id===selected?'cta':'single'} href={api+'?file='+p.id} download>Download {p.name} ↓</a>)}
       <h3>{rating?'Your rating':'Rate this purchase'}</h3>
       {[1,2,3,4,5].map(n=><button key={n} className={'star '+(n<=(rating||0)?'lit':'')} onClick={()=>rate(n)} aria-label={n+' stars'}>★</button>)}

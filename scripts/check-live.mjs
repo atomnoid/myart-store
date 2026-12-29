@@ -2,7 +2,7 @@ import {createHmac} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {strict as assert} from 'node:assert'
 const env=process.env
-const origin='https://clouddriftstore.vercel.app'
+const origin='https://store.clouddrift-codes.workers.dev'
 const api=origin+'/api/shop'
 const storage=env.SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/'
 assert.match(storage,/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/$/)
@@ -17,7 +17,7 @@ await check('Private bucket and file sizes',async()=>{
   assert.equal((await bucket.json()).public,false)
   const list=await fetch(storage+'object/list/drift-files',{headers,method:'POST',body:JSON.stringify({prefix:''})})
   const files=await list.json()
-  for(const file of ['All-3','ASCII-Bloom','Night-Wings','December-Snow']){
+  for(const file of ['All-3','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
     const name=file+'.zip'
     const data=await readFile(new URL('../private/'+name,import.meta.url))
     assert.equal(files.find(f=>f.name===name)?.metadata?.size,data.length)
@@ -35,16 +35,16 @@ await check('Webhook secret matches production',async()=>{
   console.log('Webhook status',response.status)
   assert.equal((await response.json()).ignored,true)
 })
-if(process.argv.includes('--order'))await check('Unpaid bundle order',async()=>{
+if(process.argv.includes('--order'))for(const [id,amount] of Object.entries({vol01:19900,all:4900,night:2900}))await check('Unpaid order '+id,async()=>{
   const res=await fetch(api)
   const cookie=res.headers.getSetCookie().find(s=>s.startsWith('__Host-drift='))?.split(';')[0]
   console.log('Secure cookie',!!cookie)
   assert.ok(cookie)
-  const order=await fetch(api,{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'order',id:'all'})})
+  const order=await fetch(api,{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'order',id})})
   const data=await order.json()
   console.log('Checkout',order.status,data.error||'')
-  assert.ok(data.amount===4900 && data.key===env.RAZORPAY_KEY_ID && data.order_id?.startsWith('order_'))
+  assert.ok(data.amount===amount && data.key===env.RAZORPAY_KEY_ID && data.order_id?.startsWith('order_'))
   const lookup=await fetch('https://api.razorpay.com/v1/orders/'+data.order_id,{headers:{Authorization:'Basic '+Buffer.from(data.key+':'+env.RAZORPAY_KEY_SECRET).toString('base64')}})
   const row=await lookup.json()
-  assert.ok(row.amount===4900 && row.currency==='INR' && row.status==='created')
+  assert.ok(row.amount===amount && row.currency==='INR' && row.status==='created')
 })

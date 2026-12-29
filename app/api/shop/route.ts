@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {configured,db,download} from '../../../lib/cloud'
-import {type Stats,products} from '../../../lib/products'
+import {type Stats,products,included} from '../../../lib/products'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -19,21 +19,23 @@ function ownerOf(req:NextRequest){
   const token=req.cookies.get(cookie)?.value
   return token && /^[a-f0-9]{64}$/.test(token)?hash(token):''
 }
+function owns(records:Stats[],id:string){
+  return records.some(record=>record.owned===true && included(record.id,id))
+}
 export async function GET(req:NextRequest){
   const owner=ownerOf(req)
   const id=req.nextUrl.searchParams.get('file')
   try{
     if(id!==null){
       const p=products.find(x=>x.id===id)
-      if(!p || !owner || !await db('owns',{owner,item:id}))return error('Purchase required',403)
+      if(!p || !owner || !owns(await db('stats',{owner}),id))return error('Purchase required',403)
       return new Response(null,{status:303,headers:{...headers,Location:await download(p.file)}})
     }
     const records:Stats[]=configured?await db('stats',{owner}):[]
-    const bundle=records.some(s=>s.id==='all' && s.owned)
     const res=json(products.map(({id})=>{
       const record=records.find(s=>s.id===id)
       return {id,buyers:record?.buyers??0,stars:record?.stars??null,mine:record?.mine??null,
-        owned:bundle||!!record?.owned}
+        owned:owns(records,id)}
     }))
     if(!owner)res.cookies.set(cookie,randomBytes(32).toString('hex'),{secure,httpOnly:true,sameSite:'lax',path:'/',maxAge:34560000})
     return res
@@ -102,9 +104,9 @@ export async function POST(req:NextRequest){
       if(typeof o!=='string'||typeof pay!=='string'||!signed(o+'|'+pay,s,secret))return error('Invalid signature',403)
       return await reconcile(pay,o,owner,p.id,s)
     }
-    if(body.action!=='order'||await db('owns',{owner,item:p.id}))return error('Order unavailable')
+    if(body.action!=='order'||owns(await db('stats',{owner}),p.id))return error('Order unavailable')
     if(!await db('limit',{owner}))return error('Try again in a minute.',429)
-    await Promise.all(products.filter(x=>p.id==='all'||x.id===p.id).map(x=>download(x.file)))
+    await Promise.all(products.filter(x=>included(p.id,x.id)).map(x=>download(x.file)))
     const amount=p.price*100
     const order=await razor('orders',{amount,currency:'INR',receipt:randomBytes(16).toString('hex')})
     if(order.amount!==amount || order.currency!=='INR' || !/^order_[a-zA-Z0-9]+$/.test(order.id))

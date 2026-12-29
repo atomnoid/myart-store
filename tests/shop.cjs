@@ -55,8 +55,25 @@ async function run(){
   assert.equal(all.buyers,1)
   assert.equal(all.stars,5)
   assert.equal(night.owned,true)
+  assert.equal((await get('?file=vol01')).status,403)
+  assert.equal((await post({action:'rate',id:'vol01',stars:5})).status,403)
+  assert.equal((await (await get()).json()).find(x=>x.id==='vol01').owned,false)
   await hook({event:'refund.processed',payload:{refund:{entity:{payment_id:'pay_1'}}}})
   await hook(event)
+  assert.equal((await get('?file=all')).status,403)
+  amount=19900
+  number++
+  const offer=await post({action:'order',id:'vol01',amount:2900,price:29})
+  assert.equal((await offer.json()).amount,19900)
+  const packPayment={id:'pay_2',order_id:'order_2'}
+  const packEvent={event:'payment.captured',payload:{payment:{entity:packPayment}}}
+  amount=2900
+  assert.equal((await hook(packEvent)).status,403)
+  assert.equal((await get('?file=vol01')).status,403)
+  amount=19900
+  assert.equal((await hook(packEvent)).status,200)
+  assert.ok((await get('?file=vol01')).headers.get('location').includes('Creative-Coding-Vol-01.zip'))
+  assert.equal((await get('?file=night')).status,403)
   assert.equal((await get('?file=all')).status,403)
   amount=2900
   for(const [id,file] of [['night','Night-Wings'],['bloom','ASCII-Bloom'],['snow','December-Snow']]){

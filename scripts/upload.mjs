@@ -14,7 +14,7 @@ const buckets=await storage('bucket')
 if(!buckets.some(b=>b.id===bucket))await storage('bucket',JSON.stringify({id:bucket,name:bucket,public:false}))
 if((await storage('bucket/'+bucket)).public!==false)throw Error('Bucket must be private')
 const existing=await storage('object/list/'+bucket,JSON.stringify({prefix:'',limit:100}))
-for(const file of ['ASCII-Bloom.zip','Night-Wings.zip','December-Snow.zip','All-3.zip']){
+for(const file of ['ASCII-Bloom.zip','Night-Wings.zip','December-Snow.zip','All-3.zip','Creative-Coding-Vol-01.zip']){
   const data=await readFile(new URL('../private/'+file,import.meta.url))
   const prior=existing.find(o=>o.name===file)
   if(prior){
