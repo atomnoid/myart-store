@@ -88,6 +88,7 @@ export default function Store(){
     setBusy(p.id)
     try{
       const order=await request({action:'order',id:p.id})
+      if(process.env.NEXT_PUBLIC_LOCAL_TEST==='1'&&!order.key?.startsWith('rzp_test_'))throw Error('Live checkout blocked in test mode.')
       await checkoutScript()
       const Razor=window.Razorpay!
       new Razor({...order,name:'Clouddrift.h',description:p.name,currency:'INR',theme:{color:'#6943ed'},
@@ -109,6 +110,7 @@ export default function Store(){
   }
   return <>
     <header>
+      {process.env.NEXT_PUBLIC_LOCAL_TEST==='1'&&<p><strong>Razorpay Test Mode · No real payments</strong></p>}
       <div className="avatar"><img src="/profile.jpeg" width="78" height="78" alt=""/><span>✦</span></div>
       <h1>Clouddrift<span>.h</span></h1>
       <nav>

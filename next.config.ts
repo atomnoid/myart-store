@@ -1,5 +1,6 @@
 import type {NextConfig} from 'next'
 const config:NextConfig = {
+  ...(process.env.NEXT_PUBLIC_LOCAL_TEST==='1'?{distDir:'.next-test'}:{}),
   poweredByHeader:false,
   async headers(){
     return [{source:'/:path*',headers:[
