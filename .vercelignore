@@ -1,0 +1,8 @@
+private/
+*.zip
+*.sqlite*
+.env*
+tests/
+.vercel/
+node_modules/
+.next/
