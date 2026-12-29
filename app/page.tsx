@@ -1,0 +1,130 @@
+'use client'
+import {useState,useEffect,useRef} from 'react'
+import {products,type Stats} from '../lib/products'
+
+declare global {
+  interface Window {Razorpay?:new(options:Record<string,unknown>)=>{open():void}}
+}
+const slides=[products[2],products[3],products[1]]
+const api='/api/shop'
+async function request(body?:object){
+  const res=await fetch(api,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+  const data=await res.json()
+  if(!res.ok)throw Error(data.error)
+  return data
+}
+function checkoutScript(){
+  if(window.Razorpay)return Promise.resolve()
+  return new Promise<void>((resolve,reject)=>{
+    const s=document.createElement('script')
+    s.src='https://checkout.razorpay.com/v1/checkout.js'
+    s.onload=()=>resolve()
+    s.onerror=()=>reject(Error('Could not load Razorpay. Check your connection.'))
+    document.head.append(s)
+  })
+}
+function Carousel(){
+  const [index,set]=useState(0)
+  const start=useRef(0)
+  function slide(i:number){
+    const next=(i+3)%3
+    set(next)
+    try{localStorage.setItem('drift.slide',String(next))}catch{}
+  }
+  useEffect(()=>{try{set(Math.abs(Number(localStorage.getItem('drift.slide'))%3)||0)}catch{}},[])
+  return <div className="carousel" onTouchStart={e=>start.current=e.touches[0].clientX}
+    onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>35)slide(index-Math.sign(dx))}}>
+    {slides.map((s,i)=><img key={s.id} src={s.image} alt={s.name} aria-hidden={i!==index} className={i===index?'shown':''}/>)}
+    <button aria-label="Previous design" onClick={()=>slide(index-1)}>‹</button>
+    <button aria-label="Next design" onClick={()=>slide(index+1)}>›</button>
+    <div className="dots">{slides.map((s,i)=><i key={s.id} className={index===i?'active':''}/>)}</div>
+  </div>
+}
+export default function Store(){
+  const [stats,setStats]=useState<Stats[]>([])
+  const [busy,setBusy]=useState('')
+  const [message,notify]=useState('')
+  const [selected,select]=useState('')
+  const [preview,setPreview]=useState(false)
+  const modal=useRef<HTMLDialogElement>(null)
+  const product=products.find(p=>p.id===selected)
+  const rating=stats.find(s=>s.id===selected)?.mine
+  async function refresh(){
+    try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
+  }
+  useEffect(()=>{
+    setPreview(location.search==='?preview=1')
+    refresh()
+    window.addEventListener('focus',refresh)
+    const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
+  },[])
+  function show(id:string){select(id);modal.current?.showModal()}
+  async function buy(p:typeof products[number]){
+    if(busy)return
+    notify('')
+    setBusy(p.id)
+    try{
+      const order=await request({action:'order',id:p.id})
+      await checkoutScript()
+      const Razor=window.Razorpay!
+      new Razor({...order,name:'Clouddrift.h',description:p.name,currency:'INR',theme:{color:'#6943ed'},
+        modal:{ondismiss:()=>{setBusy('');refresh()}},
+        handler:async(result:object)=>{
+          try{
+            await request({...result,id:p.id,action:'verify'})
+            await refresh()
+            show(p.id)
+          }catch(e){notify((e as Error).message)}
+          finally{setBusy('')}
+        }
+      }).open()
+    }catch(e){notify((e as Error).message);setBusy('')}
+  }
+  async function rate(stars:number){
+    try{await request({action:'rate',id:selected,stars});await refresh()}
+    catch{modal.current?.close();notify('Rating unavailable. Refresh and try again.')}
+  }
+  return <>
+    <header>
+      <div className="avatar"><img src="/cloud.svg" width="78" height="78" alt=""/><span>✦</span></div>
+      <h1>Clouddrift<span>.h</span></h1>
+      <nav>
+        <a href="https://www.instagram.com/clouddrift.h?avpt=MWh0bzZtbTFwMmRqYg==" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#e63581" strokeWidth="2.3"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.6" r=".45"/></svg>Instagram</a>
+        <a href="https://youtube.com/@cirrocodes?si=-UDIPDLV8_H7w5WZ" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#f22"/><path fill="white" d="M10 8v8l6-4z"/></svg>YouTube</a>
+      </nav>
+      <p>I spent hours turning code into these animations. Skip the blank screen, explore the source, and <strong>make it yours.</strong></p>
+    </header>
+    <main>{products.map((p,i)=>{
+      const s=stats.find(x=>x.id===p.id)
+      return <article key={p.id} className={p.id}>
+        <div className="art">
+          {i?<img src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
+          {i<2 && <b>{i?'New':'Save ₹38'}</b>}
+        </div>
+        <div className="info">
+          <h2>{p.name}{!i&&<del>₹87</del>}</h2>
+          {preview&&<strong style={{fontSize:11}}>Sample data</strong>}
+          <div className="stats"><span>★</span> {preview?['4.9','5.0','4.9','4.8'][i]:s?.stars?.toFixed(1)??'—'} <i/> {preview?['20+','10+','50+','15+'][i]:s?.buyers??'…'} bought</div>
+          <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>Buy ₹{p.price} <span>↗</span></>}
+          </button>
+          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
+        </div>
+      </article>
+    })}</main>
+    <footer>No signup · Payments via Razorpay</footer>
+    {message&&<button role="alert" className="notice" onClick={()=>notify('')}>{message} ×</button>}
+    <dialog ref={modal}>
+      <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>
+      <h2>{product?.name}</h2>
+      <p>Save your files now. You can return on this browser while your purchase cookie is saved.</p>
+      {products.filter(p=>p.id===selected||selected==='all').map(p=>
+        <a key={p.id} className={p.id===selected?'cta':'single'} href={api+'?file='+p.id} download>Download {p.name} ↓</a>)}
+      <h3>{rating?'Your rating':'Rate this purchase'}</h3>
+      {[1,2,3,4,5].map(n=><button key={n} className={'star '+(n<=(rating||0)?'lit':'')} onClick={()=>rate(n)} aria-label={n+' stars'}>★</button>)}
+    </dialog>
+  </>
+}

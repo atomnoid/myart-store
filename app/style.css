@@ -1,0 +1,73 @@
+*{box-sizing:border-box}
+:root{color:#201b32;font:16px Arial,sans-serif}
+body{margin:0;background:radial-gradient(ellipse 440px 250px at 50% 0,#ece6ff,transparent),white}
+header,footer{text-align:center;padding:36px 20px 0}
+.avatar{width:78px;margin:auto;position:relative}
+.avatar img{display:block;outline:4px solid white;border-radius:50%;box-shadow:0 6px 20px #6747ce30}
+.avatar span,.avatar:before{position:absolute;font-size:29px;color:#ffad22;right:-29px;top:0;transform:rotate(14deg)}
+.avatar:before{content:'✦';left:-30px;right:auto;top:40px;color:#926aff;font-size:22px}
+h1{font-size:32px;letter-spacing:-1.45px;margin:14px 0 12px}
+h1 span,strong{color:#7144df}
+nav,nav a,.cta,.demo,.stats{display:flex;align-items:center;justify-content:center;gap:8px}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer;transition:transform .18s,filter .18s}
+button{background:none;border:0;padding:0}
+button:disabled{cursor:default}
+button:enabled:active,a:active{transform:scale(.96)}
+nav a{font-size:13px;font-weight:bold;border:1px solid #e9e5f2;border-radius:50px;padding:9px 14px;background:white;box-shadow:0 2px 4px #27115808}
+svg{width:17px;height:17px}
+p{color:#615b71;line-height:1.55;margin:18px auto 28px;max-width:480px;text-wrap:balance}
+main{max-width:742px;margin:auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+article,dialog{--accent:#6840e6;border:1px solid #eae6f1;background:white;border-radius:24px;box-shadow:0 6px 20px #3018670b;padding:8px;min-width:0}
+.all{border-color:#b49aff;background:linear-gradient(white,#f3efff)}
+.night{--accent:#315bea}
+.bloom{--accent:#c5306b}
+.snow{--accent:#08745b}
+.art{position:relative;overflow:hidden;border-radius:17px;aspect-ratio:1/1.12;background:#050507}
+.art img{display:block;width:100%;height:100%;object-fit:contain}
+.art b{position:absolute;left:10px;top:10px;background:#ffe974;border-radius:40px;padding:6px 10px;font-size:12px}
+.night b{background:#9df5e3}
+.carousel{height:100%;touch-action:pan-y}
+.carousel img{position:absolute;opacity:0;transition:opacity .35s}
+.carousel .shown{opacity:1}
+.carousel button{position:absolute;top:calc(50% - 22px);height:44px;width:36px;color:white;font-size:28px;background:#17142b99;border-radius:0 22px 22px 0}
+.carousel button+button{right:0;border-radius:22px 0 0 22px}
+.dots{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:#0008;border-radius:18px}
+.dots i{width:6px;height:6px;border-radius:8px;background:#ffffff80}
+.dots .active{width:14px;background:white}
+.info{padding:14px 8px 0}
+h2{font-size:22px;letter-spacing:-.8px;margin:0}
+del{float:right;font-size:15px;color:#817a99;font-weight:400}
+.stats{justify-content:start;color:#6a6578;font-size:14px;margin:5px 0 12px;gap:5px}
+.stats span,.lit{color:#f4a115}
+.stats span{font-size:18px}
+.stats i{height:3px;width:3px;background:#aaa;border-radius:50%;margin:0 3px}
+.cta{background:var(--accent);color:white;border-radius:13px;font-weight:bold;width:100%;min-height:46px}
+.cta span{font-size:19px}
+.cta:hover,nav a:hover{filter:brightness(.93)}
+.demo,small,.single{font-weight:600;font-size:13px;color:var(--accent);min-height:40px;width:100%;display:flex;align-items:center;justify-content:center}
+.demo:disabled{color:#8a8593}
+footer{font-size:13px;color:#736b83;padding:26px 0 40px}
+dialog{margin:auto;width:min(360px,92vw);padding:26px;text-align:center;color:inherit}
+dialog::backdrop{background:#13093588}
+dialog p{font-size:14px}
+.close{position:absolute;right:12px;top:8px;font-size:24px;width:36px;height:36px}
+.star{width:18%;font-size:29px;color:#dad6e9}
+.star.lit{color:#f4a115}
+h3{font-size:16px;margin:20px 0 6px}
+.notice{position:fixed;bottom:20px;left:5%;width:90%;padding:16px;background:#211b33;color:white;border-radius:15px}
+@media(max-width:560px){
+header{padding-top:26px}
+h1{font-size:28px}
+p{font-size:14px;margin:16px auto 22px}
+main{padding:0 10px;gap:14px 9px}
+article{padding:4px;border-radius:18px}
+.art{border-radius:14px;aspect-ratio:1/1.25}
+.art b{font-size:10px;top:6px;left:6px;padding:5px 8px}
+.info{padding:11px 4px 0}
+h2{font-size:clamp(13px,4.25vw,20px);letter-spacing:-.55px}
+del{font-size:13px}
+.stats{font-size:12px;margin:3px 0 8px}
+.cta{min-height:44px;font-size:14px}
+.demo,small{font-size:clamp(10px,3vw,13px)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
