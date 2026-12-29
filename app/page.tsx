@@ -107,7 +107,7 @@ export default function Store(){
       </nav>
       <p>I spent hours coding every bloom, wingbeat and snowfall. Get the full source code and <strong>make it yours.</strong></p>
       <button className="cta offer" disabled={!bundle||!!busy} onClick={()=>bundle?.owned?show('all'):buy(products[0])}>
-        {bundle?.owned?'Download all 3 ↓':busy==='all'?'Opening checkout…':<>Buy all 3 source code projects · ₹49 <span>→</span></>}
+        {bundle?.owned?'Download all 3 ↓':busy==='all'?'Opening checkout…':<>BUY all 3 Source Code · ₹49 <span>→</span></>}
       </button>
       <div className="saving">{!bundle?.owned&&<><strong>Save ₹38</strong> · </>}One download · No signup</div>
     </header>
@@ -119,11 +119,11 @@ export default function Store(){
           {i<2 && <b>{i?'New':'Save ₹38'}</b>}
         </div>
         <div className="info">
-          <h2>{p.name}{!i&&<del>₹87</del>}</h2>
+          <h2>{i?p.name:<><del>₹87</del>BUY all 3 Source Code</>}</h2>
           {preview&&<strong style={{fontSize:11}}>Sample data</strong>}
           <div className="stats">{preview||s?.buyers?<>{(preview||s?.stars)&&<><span>★</span> {preview?['5.0','5.0','5.0','4.8'][i]:s?.stars?.toFixed(1)} <i/></>} Bought by {preview?['150+','10+','60+','100+'][i]:s?.buyers}</>:i?'Full source code':'3 complete projects'}</div>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 3'} · ₹{p.price}</>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'BUY all 3 Source Code'} · ₹{p.price}</>}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
         </div>
