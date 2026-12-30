@@ -124,7 +124,10 @@ export async function POST(req:NextRequest){
     await Promise.all(products.filter(x=>included(p.id,x.id)).map(x=>download(x.file)))
     if(paypal){
       try{return json(await createPaypal(p,owner))}
-      catch{return error('PayPal checkout unavailable. Please try again later.',503)}
+      catch(e){
+        const code=e instanceof Error && /^PP_[A-Z_0-9]+$/.test(e.message)?e.message:'PP_CONNECTION'
+        return json({error:'PayPal checkout unavailable. Please try again later.',code},503)
+      }
     }
     const amount=p.price*100
     const order=await razor('orders',{amount,currency:'INR',receipt:randomBytes(16).toString('hex')})

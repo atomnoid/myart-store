@@ -21,19 +21,21 @@ const orderKey=(id:string)=>'pp:'+id
 
 async function connect(){
   if(!paypalReady)throw Error('PayPal disabled')
-  const opts={cache:'no-store' as const,redirect:'error' as const}
+  // Workers supports manual redirect handling. Never forward credentials to a redirect.
+  const opts={cache:'no-store' as const,redirect:'manual' as const}
+  const common={Accept:'application/json','User-Agent':'ClouddriftStore/1.0'}
   const token=await fetch(api+'/v1/oauth2/token',{...opts,method:'POST',signal:AbortSignal.timeout(9000),
-    headers:{Authorization:'Basic '+Buffer.from(client+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},
+    headers:{...common,Authorization:'Basic '+Buffer.from(client+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},
     body:'grant_type=client_credentials'})
-  if(!token.ok)throw Error('PayPal authentication failed')
+  if(!token.ok)throw Error('PP_AUTH_'+token.status)
   const {access_token}=await token.json()
   if(!access_token)throw Error('Missing token')
   return async function call(path:string,body?:object,requestId?:string){
     const response=await fetch(api+path,{...opts,method:body?'POST':'GET',signal:AbortSignal.timeout(12000),
-      headers:{Authorization:'Bearer '+access_token,'Content-Type':'application/json',
+      headers:{...common,Authorization:'Bearer '+access_token,'Content-Type':'application/json',
         ...(requestId?{'PayPal-Request-Id':requestId}:{})},
       body:body?JSON.stringify(body):undefined})
-    if(!response.ok)throw Error('PayPal request failed')
+    if(!response.ok)throw Error('PP_API_'+response.status)
     return response.json()
   }
 }
@@ -47,8 +49,9 @@ export async function createPaypal(p:typeof products[number],owner:string){
       return_url:origin+'/?paypal=return',cancel_url:origin+'/?paypal=cancel'}}}
   },randomUUID())
   const link=order.links?.find((l:{rel:string})=>['payer-action','approve'].includes(l.rel))
-  if(!valid(order.id)||!link?.href||new URL(link.href).origin!==host)throw Error('Invalid PayPal order')
-  await db('order',{id:orderKey(order.id),item:p.id,amount:p.usdCents,owner})
+  if(!valid(order.id)||!link?.href||new URL(link.href).origin!==host)throw Error('PP_RESPONSE')
+  try{await db('order',{id:orderKey(order.id),item:p.id,amount:p.usdCents,owner})}
+  catch{throw Error('PP_STORAGE')}
   return {redirect:link.href}
 }
 
