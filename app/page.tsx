@@ -25,6 +25,26 @@ const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
 const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30,vol01:16}
 const usd=(cents:number)=>'$'+(cents/100).toFixed(2)
+const localTest=process.env.NEXT_PUBLIC_LOCAL_TEST==='1'
+function Globe(){
+  return <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.4" ry="9.6"/><path d="M2 12h20"/></svg>
+}
+function Arrow(){
+  return <svg viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+}
+function Price({item,dollars}:{item:typeof products[number],dollars:boolean}){
+  const combo=item.id==='all'
+  const pack=item.id===volume.id
+  const now=dollars?item.usdCents:item.price
+  const list=combo?originals.slice(1).reduce((sum,p)=>sum+(dollars?p.usdCents:p.price),0)
+    :pack?(dollars?999:volume.mrp):(dollars?199:39)
+  const money=(n:number)=>dollars?usd(n):'₹'+n
+  return <div className="price">
+    <strong>{money(now)}</strong>
+    <del aria-label={(combo?'Purchased separately ':'List price ')+money(list)}>{money(list)}</del>
+    <b>Save {money(list-now)}</b>
+  </div>
+}
 async function request(body?:object){
   const res=await fetch(api,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
   const data=await res.json()
@@ -78,9 +98,16 @@ export default function Store(){
   const rating=stats.find(s=>s.id===selected)?.mine
   const pack=stats.find(s=>s.id===volume.id)
   const [currency,setCurrency]=useState<'INR'|'USD'|null>(null)
+  const [ask,setAsk]=useState(false)
+  const country=useRef<HTMLButtonElement>(null)
+  function dismiss(){
+    setAsk(false)
+    try{sessionStorage.setItem('drift.dismissed','1')}catch{}
+  }
   const dollars=!!pack?.paypal && (process.env.NEXT_PUBLIC_LOCAL_TEST==='1'||(currency?currency==='USD':!!pack.international))
   const price=(p:typeof products[number])=>dollars?usd(p.usdCents):'₹'+p.price
   function choose(value:'INR'|'USD'){
+    dismiss()
     setCurrency(value)
     try{localStorage.setItem('drift.currency',value)}catch{}
   }
@@ -93,6 +120,9 @@ export default function Store(){
       if(saved==='USD'||saved==='INR')setCurrency(saved)
     }catch{}
     const params=new URLSearchParams(location.search)
+    if(!localTest&&!params.has('paypal')&&!location.hash){
+      try{setAsk(!localStorage.getItem('drift.currency')&&!sessionStorage.getItem('drift.dismissed'))}catch{setAsk(true)}
+    }
     if(params.has('paypal')){
       history.replaceState(null,'',location.pathname)
       if(params.get('paypal')==='return' && params.get('token')){
@@ -106,6 +136,8 @@ export default function Store(){
     }
     const target=products.find(p=>location.hash==='#buy-'+p.id)
     if(target && location.origin===liveStore){
+      const requested=params.get('currency')
+      if(requested==='INR'||requested==='USD')choose(requested)
       history.replaceState(null,'',location.pathname)
       select(target.id)
       confirmBuy.current?.showModal()
@@ -115,11 +147,12 @@ export default function Store(){
     const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
     return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
   },[])
-  function show(id:string){select(id);modal.current?.showModal()}
+  function show(id:string){dismiss();select(id);modal.current?.showModal()}
   async function buy(p:typeof products[number]){
     if(busy)return
+    dismiss()
     if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&process.env.NEXT_PUBLIC_LOCAL_TEST!=='1'){
-      location.assign(liveStore+'/#buy-'+p.id)
+      location.assign(liveStore+'/?currency='+(dollars?'USD':'INR')+'#buy-'+p.id)
       return
     }
     notify('')
@@ -163,27 +196,37 @@ export default function Store(){
         <a href="https://youtube.com/@cirrocodes?si=-UDIPDLV8_H7w5WZ" target="_blank" rel="noreferrer">
           <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#f22"/><path fill="white" d="M10 8v8l6-4z"/></svg>YouTube</a>
       </nav>
-      <p>I spent hours coding these animations. Explore the source, tweak the details and <strong>make them yours.</strong></p>
-      {pack?.paypal&&process.env.NEXT_PUBLIC_LOCAL_TEST!=='1'&&<div className="currency" role="group" aria-label="Payment currency">
-        <button disabled={!!busy} aria-pressed={!dollars} onClick={()=>choose('INR')}>₹ INR · Razorpay</button>
-        <button disabled={!!busy} aria-pressed={dollars} onClick={()=>choose('USD')}>$ USD · PayPal</button>
-      </div>}
+      <p>I spent hours coding these animations. Grab the source, change a few lines and <strong>make them yours.</strong></p>
       {busy==='confirm'&&<p role="status">Confirming your PayPal payment…</p>}
     </header>
     <main>
+      <div className="sale">
+        <div className="sale-title"><span aria-hidden="true">✳</span> New Year Sale</div>
+        {pack?.paypal&&!localTest&&<button ref={country} className="region" aria-label="Change checkout region" aria-expanded={ask} disabled={!!busy} onClick={()=>setAsk(!ask)}>
+          <Globe/>{dollars?'USD $':'INR ₹'}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>}
+      </div>
+      {ask&&pack?.paypal&&!localTest&&<aside role="dialog" aria-labelledby="region-title" className="country" onKeyDown={e=>{if(e.key==='Escape'){dismiss();country.current?.focus()}}}>
+        <button className="close" aria-label="Dismiss region question" onClick={dismiss}>×</button>
+        <div className="country-title"><Globe/><h2 id="region-title">Do you live in India?</h2></div>
+        <p>Choose how you’d like to pay. You can switch anytime.</p>
+        <div className="answers">
+          <button onClick={()=>choose('INR')}>Yes <span>₹ INR · Razorpay</span></button>
+          <button onClick={()=>choose('USD')}>No <span>$ USD · PayPal</span></button>
+        </div>
+      </aside>}
       <article className="volume">
         <Preview src={volume.image} alt="3D moving patterns and ASCII animations in Three.js and Python"/>
         <div className="pack-info">
           <div className="pack-copy">
-            <strong>VOL. 01</strong> <b>{dollars?'50 PROJECTS':'SALE · SAVE ₹'+(volume.mrp-volume.price)}</b>
+            <strong>VOL. 01</strong> <b>Three.js + Python</b>
             <h2>{volume.name}</h2>
-            <div>Full source code · One ZIP · No signup</div>
-            <div>{pack?.stars&&<>★ {pack.stars.toFixed(1)} · </>}Bought by {previousSales.vol01+(pack?.buyers??0)}+</div>
+            <div className="meta">{pack?.stars&&<>★ {pack.stars.toFixed(1)} · </>}{previousSales.vol01+(pack?.buyers??0)}+ bought · Full source code · One ZIP</div>
           </div>
           <div className="pack-price">
-            <div>{price(volume)} {!dollars&&<del>MRP ₹{volume.mrp}</del>}</div>
+            <Price item={volume} dollars={dollars}/>
             <button className="cta" disabled={!pack||!!busy} onClick={()=>pack?.owned?show(volume.id):buy(volume)}>
-              {pack?.owned?'Download ZIP ↓':busy===volume.id?'Opening…':'Buy all 50 · '+price(volume)}
+              {pack?.owned?'Download ZIP ↓':busy===volume.id?'Opening…':<>Buy all 50 <Arrow/></>}
             </button>
           </div>
         </div>
@@ -193,17 +236,17 @@ export default function Store(){
       return <article key={p.id} className={p.id}>
         <div className="art">
           {i?<Preview src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
-          {i<2 && <b>{i?'New':price(p)}</b>}
+          {i<2 && <b>{i?'New':'3 in 1'}</b>}
         </div>
         <div className="info">
-          <h2>{i?p.name:<><del>{dollars?'$4.47':'₹87'}</del>BUY all 3 Source Code</>}</h2>
+          <h2>{i?p.name:'All 3 Animations'}</h2>
           <div className="stats">
-            <div>Creator rating <span>★</span> {p.id==='snow'?'4.8':'5.0'}</div>
-            <div>Bought by {previousSales[p.id]+(s?.buyers??0)}+</div>
-            {s?.stars!=null&&<div>Verified buyers <span>★</span> {s.stars.toFixed(1)}</div>}
+            <div>{previousSales[p.id]+(s?.buyers??0)}+ bought</div>
+            <div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>
           </div>
+          <Price item={p} dollars={dollars}/>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':i?'Buy code · '+price(p):<>Buy all 3 in {price(p)} <span>and save {dollars?'$0.98':'₹38'}</span></>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 3'} <Arrow/></>}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
         </div>
