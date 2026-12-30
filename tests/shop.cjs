@@ -4,13 +4,30 @@ const fs=require('node:fs'), path=require('node:path'),ts=require('typescript')
 const {createHmac}=require('node:crypto')
 const {NextRequest}=require('next/server')
 const sql=new (require('@electric-sql/pglite').PGlite)()
+Object.assign(process.env,{PAYPAL_MODE:'sandbox',PAYPAL_SANDBOX_CLIENT_ID:'sandbox',PAYPAL_SANDBOX_CLIENT_SECRET:'mock',PAYPAL_SANDBOX_WEBHOOK_ID:'testhook'})
 Object.assign(process.env,{SUPABASE_URL:'https://mock.test',SUPABASE_SECRET_KEY:'mock',RAZORPAY_KEY_ID:'rzp_test_mock',RAZORPAY_KEY_SECRET:'mock',RAZORPAY_WEBHOOK_SECRET:'hooks',SITE_ORIGIN:'http://localhost:3000'})
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,file)
 const {GET,POST}=require('../app/api/shop/route.ts')
 const url=process.env.SITE_ORIGIN+'/api/shop'
 let amount=4900
 let number=1
+let ppOrder, ppIndex=0, captures=0
 global.fetch=async (u,options)=>{
+  if(u.startsWith('https://api-m.sandbox.paypal.com/')){
+    if(u.endsWith('/token'))return Response.json({access_token:'mock'})
+    if(u.endsWith('/verify-webhook-signature'))return Response.json({verification_status:JSON.parse(options.body).transmission_sig==='valid'?'SUCCESS':'FAILURE'})
+    if(u.endsWith('/checkout/orders')){
+      ppOrder={...JSON.parse(options.body),id:'ORDER00000000000'+(++ppIndex),status:'APPROVED'}
+      return Response.json({id:ppOrder.id,links:[{rel:'payer-action',href:'https://www.sandbox.paypal.com/checkoutnow?token='+ppOrder.id}]})
+    }
+    if(u.endsWith('/capture')){
+      captures++
+      ppOrder.status='COMPLETED'
+      const unit=ppOrder.purchase_units[0]
+      unit.payments={captures:[{id:'CAPTURE00000000'+ppIndex,status:'COMPLETED',amount:{...unit.amount}}]}
+    }
+    return Response.json(ppOrder)
+  }
   if(u.endsWith('/rpc/drift_shop')){
     const {op,m,args}=JSON.parse(options.body)
     const result=await sql.query('select public.drift_shop($1,$2,$3) as data',[op,m,JSON.stringify(args)])
@@ -27,7 +44,7 @@ const sig=(s,k='mock')=>createHmac('sha256',k).update(s).digest('hex')
 async function run(){
   await sql.exec('create role anon; create role authenticated; create role service_role;')
   await sql.exec(fs.readFileSync('supabase/setup.sql','utf8'))
-  const cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
+  let cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
   const get=(suffix='')=>GET(new NextRequest(url+suffix,{headers:{cookie}}))
   const post=(body,origin=process.env.SITE_ORIGIN)=>POST(new NextRequest(url,{method:'POST',headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify({id:'all',...body})}))
   const hook=body=>POST(new NextRequest(url+'?webhook',{method:'POST',headers:{'x-razorpay-signature':sig(JSON.stringify(body),'hooks')},body:JSON.stringify(body)}))
@@ -85,6 +102,40 @@ async function run(){
     assert.equal((await get('?file=all')).status,403)
     assert.equal((await post({action:'rate',id,stars:4})).status,200)
   }
+  const ppHook=(event,signature='valid')=>POST(new NextRequest(url+'?webhook=paypal',{method:'POST',headers:{
+    'paypal-transmission-id':'test','paypal-transmission-time':'test','paypal-transmission-sig':signature,
+    'paypal-cert-url':'https://api.sandbox.paypal.com/test','paypal-auth-algo':'SHA256withRSA'
+  },body:JSON.stringify(event)}))
+  for(const [id,value] of [['night','1.49'],['all','3.49'],['vol01','7.99']]){
+    cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
+    assert.equal((await post({action:'paypal-order',id,amount:1})).status,200)
+    const unit=ppOrder.purchase_units[0]
+    assert.deepEqual(unit.amount,{currency_code:'USD',value})
+    const finish=()=>post({action:'paypal-return',token:ppOrder.id})
+    const original=cookie
+    cookie='drift='+'a'.repeat(64)
+    assert.equal((await finish()).status,409)
+    cookie=original
+    unit.amount.currency_code='INR'
+    assert.equal((await finish()).status,409)
+    unit.amount.currency_code='USD'
+    unit.amount.value='0.01'
+    assert.equal((await finish()).status,409)
+    unit.amount.value=value
+    const event={event_type:'CHECKOUT.ORDER.APPROVED',resource:{id:ppOrder.id}}
+    assert.equal((await ppHook(event,'bad')).status,403)
+    assert.equal((await get('?file='+id)).status,403)
+    if(id==='all')assert.equal((await ppHook(event)).status,200)
+    assert.equal((await finish()).status,200)
+    assert.equal((await finish()).status,200)
+    assert.equal((await get('?file='+id)).status,303)
+    assert.equal((await get('?file='+(id==='vol01'?'night':'vol01'))).status,403)
+    const capture=unit.payments.captures[0].id
+    assert.equal((await ppHook({event_type:'PAYMENT.CAPTURE.REFUNDED',resource:{links:[{rel:'up',href:'https://api.sandbox.paypal.com/v2/payments/captures/'+capture}]}})).status,200)
+    await ppHook(event)
+    assert.equal((await get('?file='+id)).status,403)
+  }
+  assert.equal(captures,3)
   await sql.close()
   console.log('Shop checks passed')
 }

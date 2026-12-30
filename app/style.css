@@ -101,3 +101,6 @@ del{font-size:13px}
 .demo,small{font-size:clamp(10px,3vw,13px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.currency{display:inline-flex;gap:3px;margin:0 auto 22px;padding:4px;background:#f2effa;border-radius:28px}
+.currency button{padding:12px clamp(8px,3vw,18px);border-radius:24px;font-size:13px;font-weight:600;color:#5e5572}
+.currency button[aria-pressed=true]{background:#fff;color:#5636d7;box-shadow:0 2px 8px #33167320}

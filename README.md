@@ -1,4 +1,6 @@
-# Clouddrift.h on Vercel
+# Clouddrift.h
+
+Production runs on the Cloudflare Worker `store`. Use [the PayPal setup guide](PAYPAL.md) for international checkout. The Vercel instructions below are for alternative hosting only.
 
 The project root is myart-store (the directory with package.json). Use Node 24 and npm ci. The server uses Supabase Postgres and private Storage. No STORE_DIR or persistent Vercel disk is needed.
 

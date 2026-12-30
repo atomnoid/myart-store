@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server'
 import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {configured,db,download} from '../../../lib/cloud'
 import {type Stats,products,included} from '../../../lib/products'
+import {paypalReady,createPaypal,settlePaypal,paypalHook} from '../../../lib/paypal'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -35,7 +36,8 @@ export async function GET(req:NextRequest){
     const res=json(products.map(({id})=>{
       const record=records.find(s=>s.id===id)
       return {id,buyers:record?.buyers??0,stars:record?.stars??null,mine:record?.mine??null,
-        owned:owns(records,id)}
+        owned:owns(records,id),paypal:configured&&paypalReady,
+        international:!!req.headers.get('cf-ipcountry') && req.headers.get('cf-ipcountry')!=='IN'}
     }))
     if(!owner)res.cookies.set(cookie,randomBytes(32).toString('hex'),{secure,httpOnly:true,sameSite:'lax',path:'/',maxAge:34560000})
     return res
@@ -71,12 +73,17 @@ async function reconcile(payment:string,order:string,owner?:string,item?:string,
 }
 export async function POST(req:NextRequest){
   try{
+    const paypalEvent=req.nextUrl.searchParams.get('webhook')==='paypal'
     const hook=req.nextUrl.searchParams.has('webhook')
     if(!hook && req.headers.get('origin')!==origin)return error('Invalid origin',403)
     if(!hook && !req.headers.get('content-type')?.startsWith('application/json'))return error('JSON required',415)
     if(Number(req.headers.get('content-length'))>65536)return error('Too large',413)
     const raw=await req.text()
     if(Buffer.byteLength(raw)>65536)return error('Too large',413)
+    if(paypalEvent){
+      try{return await paypalHook(req.headers,raw)?json({ok:true}):error('Invalid webhook',403)}
+      catch{return error('Webhook unavailable',503)}
+    }
     if(hook && !signed(raw,req.headers.get('x-razorpay-signature'),webhook))return error('Invalid signature',403)
     const body=JSON.parse(raw)
     if(hook){
@@ -91,6 +98,13 @@ export async function POST(req:NextRequest){
     }
     const owner=ownerOf(req)
     if(!owner)return error('Enable cookies and refresh the page.',403)
+    if(body.action==='paypal-return'){
+      if(!configured||!paypalReady)return error('PayPal unavailable',503)
+      try{
+        const item=await settlePaypal(body.token,owner)
+        return item?json({item}):error('Payment has not been confirmed. Check downloads before paying again.',409)
+      }catch{return error('PayPal confirmation pending. Check your downloads shortly.',503)}
+    }
     const p=products.find(x=>x.id===body.id)
     if(!p)return error('Unknown product')
     if(body.action==='rate'){
@@ -98,20 +112,25 @@ export async function POST(req:NextRequest){
       if(!await db('rate',{owner,item:p.id,stars:body.stars}))return error('Purchase required',403)
       return json({ok:true})
     }
-    if(!configured||!key||!secret||!webhook||(!secure && key.startsWith('rzp_live_')))return error('Checkout is not configured yet.',503)
+    const paypal=body.action==='paypal-order'
+    if(!configured||(paypal?!paypalReady:(!key||!secret||!webhook||(!secure && key.startsWith('rzp_live_')))))return error('Checkout is not configured yet.',503)
     if(body.action==='verify'){
       const {razorpay_order_id:o,razorpay_payment_id:pay,razorpay_signature:s}=body
       if(typeof o!=='string'||typeof pay!=='string'||!signed(o+'|'+pay,s,secret))return error('Invalid signature',403)
       return await reconcile(pay,o,owner,p.id,s)
     }
-    if(body.action!=='order'||owns(await db('stats',{owner}),p.id))return error('Order unavailable')
+    if((!paypal && body.action!=='order')||owns(await db('stats',{owner}),p.id))return error('Order unavailable')
     if(!await db('limit',{owner}))return error('Try again in a minute.',429)
     await Promise.all(products.filter(x=>included(p.id,x.id)).map(x=>download(x.file)))
+    if(paypal){
+      try{return json(await createPaypal(p,owner))}
+      catch{return error('PayPal checkout unavailable. Please try again later.',503)}
+    }
     const amount=p.price*100
     const order=await razor('orders',{amount,currency:'INR',receipt:randomBytes(16).toString('hex')})
     if(order.amount!==amount || order.currency!=='INR' || !/^order_[a-zA-Z0-9]+$/.test(order.id))
       return error('Invalid checkout order',502)
     await db('order',{id:order.id,owner,item:p.id,amount})
     return json({key,order_id:order.id,amount})
-  }catch{return error('Could not confirm with Razorpay. Refresh to check purchases before retrying.',503)}
+  }catch{return error('Checkout unavailable. Check purchases before retrying.',503)}
 }
