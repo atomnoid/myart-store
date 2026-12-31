@@ -144,7 +144,7 @@ h3{font-size:16px;margin:20px 0 6px}
 .all{grid-column:1/-1;display:grid;grid-template-columns:34% 1fr;align-items:center}
 .all .info{padding:10px clamp(12px,5vw,48px) 0}
 .all .stats{margin-bottom:18px}
-.newyear .art b{background:#a1f6dc}
+.fireworks .art b,.newyear .art b{background:#a1f6dc}
 @media(max-width:560px){
  .all{grid-template-columns:44% 1fr}
  .all .info{padding:6px 9px 0;min-width:0}

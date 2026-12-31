@@ -32,7 +32,7 @@ export async function GET(req:NextRequest){
       if(!p || !owner || !owns(await db('stats',{owner}),id))return error('Purchase required',403)
       const target=await download(p.file)
       if(Array.isArray(target))return new Response(await bundleStream(target),{headers:{
-        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="All-4.zip"'
+        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="All-5.zip"'
       }})
       return new Response(null,{status:303,headers:{...headers,Location:target}})
     }

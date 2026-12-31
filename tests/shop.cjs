@@ -9,7 +9,7 @@ Object.assign(process.env,{SUPABASE_URL:'https://mock.test',SUPABASE_SECRET_KEY:
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,file)
 const {GET,POST}=require('../app/api/shop/route.ts')
 const url=process.env.SITE_ORIGIN+'/api/shop'
-let amount=4900
+let amount=5900
 let number=1
 let ppOrder, ppIndex=0, captures=0
 global.fetch=async (u,options)=>{
@@ -61,22 +61,24 @@ async function run(){
   assert.equal((await post({...verify,id:'night'})).status,403)
   amount=1
   assert.equal((await post(verify)).status,403)
-  amount=4900
+  amount=5900
   assert.equal((await post(verify)).status,200)
   const event={event:'payment.captured',payload:{payment:{entity:{id:'pay_1',order_id:'order_1'}}}}
   assert.equal((await hook(event)).status,200)
   const archive=await get('?file=all')
-  assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="All-4.zip"')
+  assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="All-5.zip"')
   assert.equal(await archive.text(),'firstsecond')
   assert.equal((await get('?file=newyear')).status,303)
   assert.equal((await GET(new NextRequest(url+'?file=all'))).status,403)
   await post({action:'rate',stars:4})
   await post({action:'rate',stars:5})
-  const [all,newyear,night]=await (await get()).json()
+  const [all,fireworks,newyear,night]=await (await get()).json()
   assert.equal(all.buyers,1)
   assert.equal(all.stars,5)
   assert.equal(night.owned,true)
   assert.equal(newyear.owned,true)
+  assert.equal(fireworks.owned,true)
+  assert.equal((await get('?file=fireworks')).status,303)
   assert.equal((await get('?file=vol01')).status,403)
   assert.equal((await post({action:'rate',id:'vol01',stars:5})).status,403)
   assert.equal((await (await get()).json()).find(x=>x.id==='vol01').owned,false)
@@ -98,7 +100,7 @@ async function run(){
   assert.equal((await get('?file=night')).status,403)
   assert.equal((await get('?file=all')).status,403)
   amount=2900
-  for(const [id,file] of [['newyear','new%20year%20source%20code'],['night','Night-Wings'],['bloom','ASCII-Bloom'],['snow','December-Snow']]){
+  for(const [id,file] of [['fireworks','Fireworks'],['newyear','new%20year%20source%20code'],['night','Night-Wings'],['bloom','ASCII-Bloom'],['snow','December-Snow']]){
     number++
     assert.equal((await post({action:'order',id})).status,200)
     const payment={id:'pay_'+number,order_id:'order_'+number}
@@ -111,7 +113,7 @@ async function run(){
     'paypal-transmission-id':'test','paypal-transmission-time':'test','paypal-transmission-sig':signature,
     'paypal-cert-url':'https://api.sandbox.paypal.com/test','paypal-auth-algo':'SHA256withRSA'
   },body:JSON.stringify(event)}))
-  for(const [id,value] of [['newyear','1.49'],['night','1.49'],['all','3.49'],['vol01','7.99']]){
+  for(const [id,value] of [['fireworks','1.49'],['newyear','1.49'],['night','1.49'],['all','4.49'],['vol01','7.99']]){
     cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
     assert.equal((await post({action:'paypal-order',id,amount:1})).status,200)
     const unit=ppOrder.purchase_units[0]
@@ -140,7 +142,7 @@ async function run(){
     await ppHook(event)
     assert.equal((await get('?file='+id)).status,403)
   }
-  assert.equal(captures,4)
+  assert.equal(captures,5)
   await sql.close()
   console.log('Shop checks passed')
 }

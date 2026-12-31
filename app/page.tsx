@@ -23,7 +23,7 @@ const slides=originals.slice(1)
 const api='/api/shop'
 const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
-const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30,vol01:16,newyear:11}
+const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30,vol01:16,newyear:11,fireworks:7}
 const usd=(cents:number)=>'$'+(cents/100).toFixed(2)
 const localTest=process.env.NEXT_PUBLIC_LOCAL_TEST==='1'
 function Globe(){
@@ -236,19 +236,19 @@ export default function Store(){
       return <article key={p.id} className={p.id}>
         <div className="art">
           {i?<Preview src={p.image} alt={p.id==='newyear'?'2027 fireworks over a city skyline':p.name}/>:<Carousel/>}
-          {i<2 && <b>{i?'New':'4 in 1'}</b>}
+          {i<3 && <b>{i?'New':'5 in 1'}</b>}
         </div>
         <div className="info">
-          <h2>{i?p.name:'All 4 Animations'}</h2>
+          <h2>{i?p.name:'All 5 Animations'}</h2>
           <div className="stats">
             <div>{(previousSales[p.id]??0)+(s?.buyers??0)}+ bought</div>
             {(s?.stars!=null||p.id!=='newyear')&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
           </div>
           <Price item={p} dollars={dollars}/>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 4'} <Arrow/></>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 5'} <Arrow/></>}
           </button>
-          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>4 ZIPs · One download</small>}
+          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>5 ZIPs · One download</small>}
         </div>
       </article>
     })}</main>

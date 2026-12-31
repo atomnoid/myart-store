@@ -23,6 +23,12 @@
     "avif": "/previews/bloom-240-427c6c8219ea.avif 240w, /previews/bloom-384-60d8caec6ce9.avif 384w, /previews/bloom-576-10fb92a01b15.avif 576w, /previews/bloom-768-a8397f34f992.avif 768w",
     "fallback": "/previews/bloom-384-7622acc7f676.webp"
   },
+  "/fireworks.jpeg": {
+    "width": 1080,
+    "height": 1213,
+    "avif": "/previews/fireworks-240-7540149efcf4.avif 240w, /previews/fireworks-384-00b35d07df09.avif 384w, /previews/fireworks-576-be684217f4fb.avif 576w, /previews/fireworks-768-9973a97708fc.avif 768w",
+    "fallback": "/previews/fireworks-384-6c3042d5fdb2.webp"
+  },
   "/new-year.jpeg": {
     "width": 1080,
     "height": 1411,

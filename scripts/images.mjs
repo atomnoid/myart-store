@@ -10,6 +10,7 @@ for(const [name,file,widths] of [
   ['night','0.jpg',[240,384,576,768]],
   ['snow','1.jpg',[240,384,576,768]],
   ['bloom','2.jpg',[240,384,576,768]],
+  ['fireworks','fireworks.jpeg',[240,384,576,768]],
   ['newyear','new-year.jpeg',[240,384,576,768]],
   ['avatar','profile.jpeg',[192]]
 ]){

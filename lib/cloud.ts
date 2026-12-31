@@ -21,8 +21,8 @@ async function sign(name:string){
   return url.href
 }
 export function download(file:string){
-  return file==='All-4'
-    ?Promise.all(['All-4.part1','All-4.part2'].map(sign))
+  return file==='All-5'
+    ?Promise.all(['All-5.part1','All-5.part2'].map(sign))
     :sign(file+'.zip')
 }
 
