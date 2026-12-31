@@ -23,7 +23,7 @@ const slides=originals.slice(1)
 const api='/api/shop'
 const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
-const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30,vol01:16}
+const previousSales:Record<string,number>={all:20,night:20,bloom:20,snow:30,vol01:16,newyear:11}
 const usd=(cents:number)=>'$'+(cents/100).toFixed(2)
 const localTest=process.env.NEXT_PUBLIC_LOCAL_TEST==='1'
 function Globe(){
@@ -241,7 +241,7 @@ export default function Store(){
         <div className="info">
           <h2>{i?p.name:'All 4 Animations'}</h2>
           <div className="stats">
-            {p.id==='newyear'&&!s?.buyers?<div>2027 · Fireworks</div>:<div>{(previousSales[p.id]??0)+(s?.buyers??0)}+ bought</div>}
+            <div>{(previousSales[p.id]??0)+(s?.buyers??0)}+ bought</div>
             {(s?.stars!=null||p.id!=='newyear')&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
           </div>
           <Price item={p} dollars={dollars}/>

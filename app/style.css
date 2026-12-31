@@ -68,7 +68,9 @@ del{color:#787386;font-size:15px}
 .cta:enabled:hover{transform:translateY(-2px);box-shadow:0 5px 12px #24115526}
 .cta svg{width:17px}
 .demo,small,.single{font-weight:650;font-size:13px;color:#51476c;min-height:42px;width:100%}
-.demo:hover,.single:hover{color:var(--violet)}
+.demo{color:var(--violet);font-weight:750}
+.demo:hover{color:#4624ae}
+.single:hover{color:var(--violet)}
 small{color:var(--muted);font-weight:500}
 footer{font-size:13px;color:var(--muted);padding:26px 0 40px}
 dialog,.country{padding:24px;color:inherit;width:min(380px,calc(100% - 24px))}
