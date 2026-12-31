@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto'
-import {configured,db,download} from '../../../lib/cloud'
+import {configured,db,download,bundleStream} from '../../../lib/cloud'
 import {type Stats,products,included} from '../../../lib/products'
 import {paypalReady,createPaypal,settlePaypal,paypalHook} from '../../../lib/paypal'
 
@@ -30,7 +30,11 @@ export async function GET(req:NextRequest){
     if(id!==null){
       const p=products.find(x=>x.id===id)
       if(!p || !owner || !owns(await db('stats',{owner}),id))return error('Purchase required',403)
-      return new Response(null,{status:303,headers:{...headers,Location:await download(p.file)}})
+      const target=await download(p.file)
+      if(Array.isArray(target))return new Response(await bundleStream(target),{headers:{
+        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="All-4.zip"'
+      }})
+      return new Response(null,{status:303,headers:{...headers,Location:target}})
     }
     const records:Stats[]=configured?await db('stats',{owner}):[]
     const res=json(products.map(({id})=>{

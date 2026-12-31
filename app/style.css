@@ -139,3 +139,18 @@ h3{font-size:16px;margin:20px 0 6px}
  .stats div+div:before{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.all{grid-column:1/-1;display:grid;grid-template-columns:34% 1fr;align-items:center}
+.all .info{padding:10px clamp(12px,5vw,48px) 0}
+.all .stats{margin-bottom:18px}
+.newyear .art b{background:#a1f6dc}
+@media(max-width:560px){
+ .all{grid-template-columns:44% 1fr}
+ .all .info{padding:6px 9px 0;min-width:0}
+ .all .stats{margin-bottom:9px}
+ .all .art{height:100%;width:100%;min-height:187px}
+ .all .art img{object-fit:cover}
+ .all .price{gap:4px}
+ .all small{min-height:30px}
+ .newyear h2{font-size:clamp(14px,4.05vw,19px)}
+}
+@media(max-width:360px){.all .art{aspect-ratio:auto}.all .art img{object-fit:contain}}

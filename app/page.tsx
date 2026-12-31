@@ -19,7 +19,7 @@ function Preview({src,alt,active}:{src:string,alt:string,active?:boolean}){
 declare global {
   interface Window {Razorpay?:new(options:Record<string,unknown>)=>{open():void}}
 }
-const slides=[products[2],products[3],products[1]]
+const slides=originals.slice(1)
 const api='/api/shop'
 const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
@@ -73,11 +73,11 @@ function Carousel(){
   const start=useRef(0)
   function slide(i:number){
     pause(true)
-    const next=(i+3)%3
+    const next=(i+slides.length)%slides.length
     set(next)
     try{localStorage.setItem('drift.slide',String(next))}catch{}
   }
-  useEffect(()=>{try{set(Math.abs(Number(localStorage.getItem('drift.slide'))%3)||0)}catch{}},[])
+  useEffect(()=>{try{set(Math.abs(Number(localStorage.getItem('drift.slide'))%slides.length)||0)}catch{}},[])
   return <div className="carousel" onTouchStart={e=>start.current=e.touches[0].clientX}
     onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>35)slide(index-Math.sign(dx))}}>
     {slides.map((s,i)=><Preview key={s.id} src={s.image} alt={s.name} active={i===index}/>)}
@@ -235,20 +235,20 @@ export default function Store(){
       const s=stats.find(x=>x.id===p.id)
       return <article key={p.id} className={p.id}>
         <div className="art">
-          {i?<Preview src={p.image} alt={['','Blue butterfly','Pink and red bouquet','Christmas tree'][i]}/>:<Carousel/>}
-          {i<2 && <b>{i?'New':'3 in 1'}</b>}
+          {i?<Preview src={p.image} alt={p.id==='newyear'?'2027 fireworks over a city skyline':p.name}/>:<Carousel/>}
+          {i<2 && <b>{i?'New':'4 in 1'}</b>}
         </div>
         <div className="info">
-          <h2>{i?p.name:'All 3 Animations'}</h2>
+          <h2>{i?p.name:'All 4 Animations'}</h2>
           <div className="stats">
-            <div>{previousSales[p.id]+(s?.buyers??0)}+ bought</div>
-            <div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>
+            {p.id==='newyear'&&!s?.buyers?<div>2027 · Fireworks</div>:<div>{(previousSales[p.id]??0)+(s?.buyers??0)}+ bought</div>}
+            {(s?.stars!=null||p.id!=='newyear')&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
           </div>
           <Price item={p} dollars={dollars}/>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 3'} <Arrow/></>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 4'} <Arrow/></>}
           </button>
-          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:i?<button className="demo" disabled title="Coming soon">▷ Watch demo</button>:<small>3 ZIPs · One download</small>}
+          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>4 ZIPs · One download</small>}
         </div>
       </article>
     })}</main>

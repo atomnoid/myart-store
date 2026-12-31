@@ -17,9 +17,15 @@ await check('Private bucket and file sizes',async()=>{
   assert.equal((await bucket.json()).public,false)
   const list=await fetch(storage+'object/list/drift-files',{headers,method:'POST',body:JSON.stringify({prefix:''})})
   const files=await list.json()
-  for(const file of ['All-3','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
-    const name=file+'.zip'
-    const data=await readFile(new URL('../private/'+name,import.meta.url))
+  for(const file of ['All-4','new year source code','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
+    const data=await readFile(new URL('../private/'+file+'.zip',import.meta.url))
+    if(file==='All-4'){
+      const mid=Math.ceil(data.length/2)
+      await verify('All-4.part1',data.subarray(0,mid))
+      await verify('All-4.part2',data.subarray(mid))
+    }else await verify(file+'.zip',data)
+  }
+  async function verify(name,data){
     assert.equal(files.find(f=>f.name===name)?.metadata?.size,data.length)
     const sign=await fetch(storage+'object/sign/drift-files/'+name,{headers,method:'POST',body:JSON.stringify({expiresIn:30})})
     const {signedURL}=await sign.json()

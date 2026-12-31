@@ -23,6 +23,12 @@
     "avif": "/previews/bloom-240-427c6c8219ea.avif 240w, /previews/bloom-384-60d8caec6ce9.avif 384w, /previews/bloom-576-10fb92a01b15.avif 576w, /previews/bloom-768-a8397f34f992.avif 768w",
     "fallback": "/previews/bloom-384-7622acc7f676.webp"
   },
+  "/new-year.jpeg": {
+    "width": 1080,
+    "height": 1411,
+    "avif": "/previews/newyear-240-e0d5e693ab76.avif 240w, /previews/newyear-384-6f6bfb6bc8c5.avif 384w, /previews/newyear-576-cd4acdd78054.avif 576w, /previews/newyear-768-7a0d830ddbb9.avif 768w",
+    "fallback": "/previews/newyear-384-fa4683fb06c4.webp"
+  },
   "/profile.jpeg": {
     "width": 400,
     "height": 400,
