@@ -1,7 +1,7 @@
 // Run with node tests/shop.cjs. No network or real store database.
 const assert=require('node:assert/strict')
 const fs=require('node:fs'), path=require('node:path'),ts=require('typescript')
-const {createHmac}=require('node:crypto')
+const {createHmac,createHash}=require('node:crypto')
 const {NextRequest}=require('next/server')
 const sql=new (require('@electric-sql/pglite').PGlite)()
 Object.assign(process.env,{PAYPAL_MODE:'sandbox',PAYPAL_SANDBOX_CLIENT_ID:'sandbox',PAYPAL_SANDBOX_CLIENT_SECRET:'mock',PAYPAL_SANDBOX_WEBHOOK_ID:'testhook'})
@@ -9,15 +9,19 @@ Object.assign(process.env,{SUPABASE_URL:'https://mock.test',SUPABASE_SECRET_KEY:
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,file)
 const {GET,POST}=require('../app/api/shop/route.ts')
 const {singles,trios,trioId,contents}=require('../lib/products.ts')
+const {prepareBundle,PurchaseRequired}=require('../lib/prepare-bundle.ts')
 const manifest=require('../lib/archives.json')
+const fixture=name=>Buffer.from('PK\x03\x04'+name)
 for(const item of singles){
   const name=item.file+'.zip'
   assert.ok(manifest[name].size>0)
-  manifest[name]={size:Buffer.byteLength(name),crc:require('node:zlib').crc32(name)}
+  const bytes=fixture(name)
+  manifest[name]={size:bytes.length,crc:require('node:zlib').crc32(bytes),sha256:createHash('sha256').update(bytes).digest('hex')}
 }
 async function checkArchive(response,id){
   assert.equal(response.status,200)
   const data=Buffer.from(await response.arrayBuffer())
+  assert.equal(Number(response.headers.get('content-length')),data.length)
   const files=contents(id).map(p=>p.file+'.zip')
   const end=data.length-22
   assert.equal(data.readUInt32LE(end),0x06054b50)
@@ -28,10 +32,14 @@ async function checkArchive(response,id){
     const entry=data.readUInt32LE(pos+42)
     assert.equal(data.readUInt32LE(entry),0x04034b50)
     assert.equal(data.subarray(pos+46,pos+46+file.length).toString(),file)
-    assert.equal(data.subarray(entry+30,entry+30+file.length*2).toString(),file+file)
+    const start=entry+30+file.length
+    assert.equal(data.subarray(entry+30,start).toString(),file)
+    assert.deepEqual(data.subarray(start,start+fixture(file).length),fixture(file))
+    assert.equal(data.readUInt32LE(pos+16),manifest[file].crc)
     pos+=46+file.length
   }
   assert.equal(pos,end)
+  return data
 }
 const url=process.env.SITE_ORIGIN+'/api/shop'
 let amount=5900
@@ -58,7 +66,10 @@ global.fetch=async (u,options)=>{
     const result=await sql.query('select public.drift_shop($1,$2,$3) as data',[op,m,JSON.stringify(args)])
     return Response.json(result.rows[0].data)
   }
-  if(u.includes('token=mock'))return new Response(decodeURIComponent(new URL(u).pathname.split('/').pop()))
+  if(u.includes('token=mock')){
+    const bytes=fixture(decodeURIComponent(new URL(u).pathname.split('/').pop()))
+    return new Response(bytes,{headers:{'content-length':String(bytes.length)}})
+  }
   if(u.includes('/object/sign/'))return Response.json({signedURL:'/object/sign/drift-files/'+u.split('/').pop()+'?token=mock'})
   if(u.endsWith('/orders')){
     assert.equal(JSON.parse(options.body).amount,amount)
@@ -92,7 +103,34 @@ async function run(){
   assert.equal((await hook(event)).status,200)
   const archive=await get('?file=all')
   assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="All-6.zip"')
-  await checkArchive(archive,'all')
+  const original=await checkArchive(archive,'all')
+  const normalFetch=global.fetch
+  try{
+    for(const [file,status] of [['Moonbloom.zip',503],['new%20year%20source%20code.zip',200],['December-Snow.zip',200]]){
+      global.fetch=(u,options)=>u.includes(file)&&u.includes('token=mock')?
+        new Response('',{status,headers:{'content-length':'0'}}):normalFetch(u,options)
+      const failed=await get('?file=all')
+      assert.equal(failed.status,503)
+      assert.equal(failed.headers.has('content-disposition'),false)
+    }
+    const attempts={}
+    global.fetch=async u=>{
+      const item=singles.find(p=>u==='/api/shop?file='+p.id)
+      attempts[item.id]=(attempts[item.id]||0)+1
+      const bytes=fixture(item.file+'.zip')
+      if(item.id==='moonbloom'&&attempts[item.id]===1)return new Response('')
+      if(item.id==='night'&&attempts[item.id]===1)bytes[6]^=1
+      return new Response(bytes)
+    }
+    const build=()=>prepareBundle('all',new AbortController().signal,()=>{})
+    const verified=await build()
+    assert.deepEqual(Buffer.from(await verified.arrayBuffer()),original)
+    assert.deepEqual(attempts,{moonbloom:2,fireworks:1,newyear:1,night:2,bloom:1,snow:1})
+    global.fetch=async()=>new Response('',{status:403})
+    await assert.rejects(build(),PurchaseRequired)
+    global.fetch=async()=>new Response('short')
+    await assert.rejects(build(),/Incomplete file/)
+  }finally{global.fetch=normalFetch}
   assert.equal((await get('?file=moonbloom')).status,303)
   assert.equal((await get('?file=newyear')).status,303)
   assert.equal((await GET(new NextRequest(url+'?file=all'))).status,403)

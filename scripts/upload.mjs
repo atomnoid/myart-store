@@ -1,5 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises'
 import {crc32} from 'node:zlib'
+import {createHash} from 'node:crypto'
 const base=process.env.SUPABASE_URL?.replace(/\/$/,'')
 const key=process.env.SUPABASE_SECRET_KEY
 if(!base?.startsWith('https://')||!key)throw Error('Set SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local')
@@ -21,7 +22,7 @@ for(const file of ['ASCII-Bloom.zip','Night-Wings.zip','December-Snow.zip','new 
   const data=await readFile(new URL('../private/'+file,import.meta.url))
   if(!only||only===file)await upload(file,data)
   else if(!existing.some(o=>o.name===file&&o.metadata?.size===data.length))throw Error('Missing or different remote file: '+file)
-  manifest[file]={size:data.length,crc:crc32(data)}
+  manifest[file]={size:data.length,crc:crc32(data),sha256:createHash('sha256').update(data).digest('hex')}
 }
 if(only&&!Object.hasOwn(manifest,only))throw Error('Unknown archive')
 // Precompute ZIP metadata so the Worker can stream any selection without buffering or recompressing it.

@@ -2,6 +2,7 @@
 import {Fragment,useState,useEffect,useRef} from 'react'
 import {catalog,originals,volume,singles,contents,trios,trioId,anyThree,type Stats} from '../lib/products'
 import previews from '../lib/previews.json'
+import {BundleDownload} from './bundle-download'
 
 const bannerSizes='(max-width:560px) calc(100vw - 30px), (max-width:742px) calc(100vw - 50px), 692px'
 const cardSizes='(max-width:560px) calc(50vw - 24px), (max-width:742px) calc(50vw - 45px), 326px'
@@ -340,13 +341,15 @@ export default function Store(){
       }}>{stats.find(s=>s.id===product.id)?.owned?'Downloads ↓':'Pay '+price(product)+' with '+(dollars?'PayPal':'Razorpay')}</button>}
     </dialog>
     {message&&<button role="alert" className="notice" onClick={()=>notify('')}>{message} ×</button>}
-    <dialog ref={modal}>
+    <dialog ref={modal} className="downloads" onClose={()=>select('')}>
       <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>
       <h2>{product?.name}</h2>
-      <p>Save your files now. You can return on this browser while your purchase cookie is saved.</p>
-      {product&&<a className="cta" href={api+'?file='+selected} download>
-        {contents(selected).length>1?'Download all '+contents(selected).length:'Download '+product.name} ↓
-      </a>}
+      <p>{contents(selected).length>1
+        ?'Extract the main ZIP first, then unzip each project. You can download again in this browser.'
+        :'Save your file now. You can download again in this browser while your purchase cookie is saved.'}</p>
+      {product&&(contents(selected).length>1
+        ?<BundleDownload key={selected} id={selected} file={product.file}/>
+        :<a className="cta" href={api+'?file='+selected} download>Download {product.name} ↓</a>)}
       {contents(selected).filter(p=>p.id!==selected).map(p=>
         <a key={p.id} className="single" href={api+'?file='+p.id} download>Download {p.name} ↓</a>)}
       {purchase?.direct&&<>

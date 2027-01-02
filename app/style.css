@@ -91,6 +91,9 @@ dialog,.country{padding:24px;color:inherit;width:min(380px,calc(100% - 24px))}
 dialog{margin:auto;text-align:center}
 dialog::backdrop{background:#13093580}
 dialog p,.country p{font-size:14px;margin:13px 0 20px}
+.downloads h2{padding-inline:12px;text-wrap:balance}
+.zip-status{margin-top:10px;font-size:13px;color:#51476c;line-height:1.45;text-wrap:balance}
+dialog .cta[aria-busy=true]{cursor:progress;background:#514183}
 .close{position:absolute;right:8px;top:8px;font-size:23px;width:36px;height:36px;color:var(--muted)}
 .star{width:18%;font-size:29px;color:#dad6e9}
 .star.lit{color:#f4a115}

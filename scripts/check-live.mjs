@@ -1,4 +1,6 @@
-import {createHmac} from 'node:crypto'
+import {createHash,createHmac} from 'node:crypto'
+import {crc32} from 'node:zlib'
+import manifest from '../lib/archives.json' with {type:'json'}
 import {readFile} from 'node:fs/promises'
 import {strict as assert} from 'node:assert'
 const env=process.env
@@ -17,9 +19,10 @@ await check('Private bucket and file sizes',async()=>{
   assert.equal((await bucket.json()).public,false)
   const list=await fetch(storage+'object/list/drift-files',{headers,method:'POST',body:JSON.stringify({prefix:''})})
   const files=await list.json()
-  for(const file of ['Moonbloom','Fireworks','new year source code','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
-    const data=await readFile(new URL('../private/'+file+'.zip',import.meta.url))
-    await verify(file+'.zip',data)
+  for(const [name,entry] of Object.entries(manifest)){
+    const data=await readFile(new URL('../private/'+name,import.meta.url))
+    assert.deepEqual(entry,{size:data.length,crc:crc32(data),sha256:createHash('sha256').update(data).digest('hex')})
+    await verify(name,data)
   }
   async function verify(name,data){
     console.log('Verifying',name)
@@ -36,7 +39,10 @@ await check('Private bucket and file sizes',async()=>{
     const sign=await fetch(storage+'object/sign/drift-files/'+name,{headers,method:'POST',body:JSON.stringify({expiresIn:30})})
     const {signedURL}=await sign.json()
     assert.ok(signedURL?.startsWith('/object/sign/'))
-    const response=await fetch(storage.slice(0,-1)+signedURL)
+    const url=new URL(storage.slice(0,-1)+signedURL)
+    url.searchParams.set('download',name)
+    const response=await fetch(url,{redirect:'error',headers:{origin}})
+    assert.ok(['*',origin].includes(response.headers.get('access-control-allow-origin')))
     assert.ok(response.ok && data.equals(Buffer.from(await response.arrayBuffer())))
   }
 })

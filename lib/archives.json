@@ -1,30 +1,37 @@
 {
   "ASCII-Bloom.zip": {
     "size": 15925504,
-    "crc": 49620757
+    "crc": 49620757,
+    "sha256": "575faca97c7d2979630672d5e85378b12b28962b27f003f9d50f323d332bd390"
   },
   "Night-Wings.zip": {
     "size": 20367253,
-    "crc": 793588627
+    "crc": 793588627,
+    "sha256": "c344b485fe3d1cc6bc37010677c205ba98fa54150e7bef74eda383329eadfe15"
   },
   "December-Snow.zip": {
     "size": 8407,
-    "crc": 3160587850
+    "crc": 3160587850,
+    "sha256": "0651ee412b23df67aa8d44cb39d3349d4c069ff6045569a25e41e1d821d183b1"
   },
   "new year source code.zip": {
     "size": 20443597,
-    "crc": 358551776
+    "crc": 358551776,
+    "sha256": "23696b05611e2059bf06c6d7de28fda3fedd0a08812fe763245352db090d94b7"
   },
   "Fireworks.zip": {
     "size": 15217503,
-    "crc": 3533369249
+    "crc": 3533369249,
+    "sha256": "2941473c7c68439f3472c935f8486a008f9342bd9fd36404063731389e2fa530"
   },
   "Moonbloom.zip": {
     "size": 22200650,
-    "crc": 3126523676
+    "crc": 3126523676,
+    "sha256": "fff229cacde5aab3d11a61a25b710e7eb031d507cdb31f6b0f2ef81b70d215c7"
   },
   "Creative-Coding-Vol-01.zip": {
     "size": 34556102,
-    "crc": 702257723
+    "crc": 702257723,
+    "sha256": "f982eb2be97ace3552e1a317427692ec7a5ba8a9b22f3101d70aab8092c727ed"
   }
 }

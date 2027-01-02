@@ -11,7 +11,9 @@ The project root is myart-store (the directory with package.json). Use Node 24 a
 3. Place Moonbloom.zip, Fireworks.zip, new year source code.zip, Creative-Coding-Vol-01.zip, ASCII-Bloom.zip, Night-Wings.zip and December-Snow.zip in private/. Run npm run upload to populate the private drift-files bucket. To add just one file to an existing store, use `npm run upload -- Moonbloom.zip`. The uploader skips same-size files and generates lib/archives.json with sizes and checksums. Verify the remote files with `node --env-file=.env.local scripts/check-live.mjs` and commit the updated manifest with the code. Keep the bucket private. Do not grant anonymous read policies.
 4. Existing local SQLite records are not imported. Keep backups. The app uses separate test and live records based on the Razorpay key prefix.
 
-Any 3 orders store the three sorted single-product IDs as one catalog ID. The server resolves each paid order to its files and streams them in a single ZIP. All 6 uses the original all ID, so existing full-bundle buyers get the new design as well. Keep product IDs stable so older orders keep working.
+Any 3 orders store the three sorted product IDs as one catalog ID. All 6 uses the original all ID. Keep product IDs stable so older orders keep working. The storefront downloads each authorized file separately, checks its size and SHA-256 digest, and offers the complete ZIP only after all files pass. A failed file gets two retries with new signed links. The direct download route checks all upstream responses before sending attachment headers. Individual downloads remain available in the same dialog.
+
+Run `node tests/bundles.cjs` with the private ZIPs and Python 3 before a catalog or download change. It checks All 6 and every Any 3 selection, compares the direct and browser archives, opens the nested ZIPs and verifies each against the originals. If a buyer reports an incomplete download, have them reopen Downloads in the original browser with their purchase cookie and extract the outer ZIP first. They do not need to pay again.
 
 ## 2. Deploy
 

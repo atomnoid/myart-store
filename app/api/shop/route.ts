@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {configured,db,download} from '../../../lib/cloud'
-import {bundleStream} from '../../../lib/archive'
+import {openBundle} from '../../../lib/archive'
 import {type Stats,products,catalog,contents,included,trios} from '../../../lib/products'
 import {paypalReady,createPaypal,settlePaypal,paypalHook} from '../../../lib/paypal'
 
@@ -32,9 +32,13 @@ export async function GET(req:NextRequest){
       const p=catalog.find(x=>x.id===id)
       if(!p || !owner || !owns(await db('stats',{owner}),id))return error('Purchase required',403)
       const items=contents(id)
-      if(items.length>1)return new Response(bundleStream(items.map(x=>x.file)),{headers:{
-        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="'+p.file+'.zip"'
-      }})
+      if(items.length>1){
+        const {body,size}=await openBundle(items.map(x=>x.file))
+        return new Response(body,{headers:{
+          ...headers,'Content-Type':'application/zip','Content-Length':String(size),
+          'Content-Disposition':'attachment; filename="'+p.file+'.zip"'
+        }})
+      }
       return new Response(null,{status:303,headers:{...headers,Location:await download(p.file)}})
     }
     const records:Stats[]=configured?await db('stats',{owner}):[]
