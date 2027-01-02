@@ -256,6 +256,8 @@ export default function Store(){
       {originals.map((p,i)=>{
       const s=stats.find(x=>x.id===p.id)
       const picked=picks.includes(p.id)
+      const singleBuy=i>0&&!s?.owned
+      const buyLabel=picks.length?'Buy single':'Buy code'
       const count=(previousSales[p.id]??0)+(s?.buyers??0)
       return <Fragment key={p.id}>
         {i===1&&myTrios.map(t=><button className="my-trio" key={t.id} onClick={()=>show(t.id)}>
@@ -292,8 +294,15 @@ export default function Store(){
             {(s?.stars!=null||!['newyear','moonbloom'].includes(p.id))&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
           </div>
           <Price item={p} dollars={dollars}/>
-          <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?(picks.length?'Buy single':'Buy code'):'Buy all '+singles.length} <Arrow/></>}
+          <button className={singleBuy?'cta buy-code':'cta'} disabled={!s||!!busy}
+            aria-label={singleBuy&&busy!==p.id?buyLabel+' · '+price(p)+' for '+p.name:undefined}
+            aria-busy={busy===p.id} onClick={()=>s?.owned?show(p.id):buy(p)}>
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':singleBuy?<>
+              <svg aria-hidden="true" viewBox="0 0 20 24" fill="currentColor">
+                <path d="M11.4 1.4C12 0.5 13.5 1 13.3 2.1l-1.4 7h5.3c1 0 1.5 1.1.9 1.9L8.4 22.6c-.7.8-2.1.2-1.9-.9l1.6-7H2.8c-1 0-1.5-1.1-.9-1.9z"/>
+              </svg>
+              {buyLabel}<span>{price(p)}</span>
+            </>:<>Buy all {singles.length} <Arrow/></>}
           </button>
           {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>{i?'Demo coming soon':singles.length+' ZIPs · One download'}</small>}
         </div>
