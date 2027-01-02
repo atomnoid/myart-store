@@ -6,8 +6,33 @@ const {NextRequest}=require('next/server')
 const sql=new (require('@electric-sql/pglite').PGlite)()
 Object.assign(process.env,{PAYPAL_MODE:'sandbox',PAYPAL_SANDBOX_CLIENT_ID:'sandbox',PAYPAL_SANDBOX_CLIENT_SECRET:'mock',PAYPAL_SANDBOX_WEBHOOK_ID:'testhook'})
 Object.assign(process.env,{SUPABASE_URL:'https://mock.test',SUPABASE_SECRET_KEY:'mock',RAZORPAY_KEY_ID:'rzp_test_mock',RAZORPAY_KEY_SECRET:'mock',RAZORPAY_WEBHOOK_SECRET:'hooks',SITE_ORIGIN:'http://localhost:3000'})
-require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,file)
+require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,file)
 const {GET,POST}=require('../app/api/shop/route.ts')
+const {singles,trios,trioId,contents}=require('../lib/products.ts')
+const manifest=require('../lib/archives.json')
+for(const item of singles){
+  const name=item.file+'.zip'
+  assert.ok(manifest[name].size>0)
+  manifest[name]={size:Buffer.byteLength(name),crc:require('node:zlib').crc32(name)}
+}
+async function checkArchive(response,id){
+  assert.equal(response.status,200)
+  const data=Buffer.from(await response.arrayBuffer())
+  const files=contents(id).map(p=>p.file+'.zip')
+  const end=data.length-22
+  assert.equal(data.readUInt32LE(end),0x06054b50)
+  assert.equal(data.readUInt16LE(end+10),files.length)
+  let pos=data.readUInt32LE(end+16)
+  for(const file of files){
+    assert.equal(data.readUInt32LE(pos),0x02014b50)
+    const entry=data.readUInt32LE(pos+42)
+    assert.equal(data.readUInt32LE(entry),0x04034b50)
+    assert.equal(data.subarray(pos+46,pos+46+file.length).toString(),file)
+    assert.equal(data.subarray(entry+30,entry+30+file.length*2).toString(),file+file)
+    pos+=46+file.length
+  }
+  assert.equal(pos,end)
+}
 const url=process.env.SITE_ORIGIN+'/api/shop'
 let amount=5900
 let number=1
@@ -33,7 +58,7 @@ global.fetch=async (u,options)=>{
     const result=await sql.query('select public.drift_shop($1,$2,$3) as data',[op,m,JSON.stringify(args)])
     return Response.json(result.rows[0].data)
   }
-  if(u.includes('token=mock'))return new Response(u.includes('part1')?'first':'second')
+  if(u.includes('token=mock'))return new Response(decodeURIComponent(new URL(u).pathname.split('/').pop()))
   if(u.includes('/object/sign/'))return Response.json({signedURL:'/object/sign/drift-files/'+u.split('/').pop()+'?token=mock'})
   if(u.endsWith('/orders')){
     assert.equal(JSON.parse(options.body).amount,amount)
@@ -66,13 +91,15 @@ async function run(){
   const event={event:'payment.captured',payload:{payment:{entity:{id:'pay_1',order_id:'order_1'}}}}
   assert.equal((await hook(event)).status,200)
   const archive=await get('?file=all')
-  assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="All-5.zip"')
-  assert.equal(await archive.text(),'firstsecond')
+  assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="All-6.zip"')
+  await checkArchive(archive,'all')
+  assert.equal((await get('?file=moonbloom')).status,303)
   assert.equal((await get('?file=newyear')).status,303)
   assert.equal((await GET(new NextRequest(url+'?file=all'))).status,403)
   await post({action:'rate',stars:4})
   await post({action:'rate',stars:5})
-  const [all,fireworks,newyear,night]=await (await get()).json()
+  const [all,moonbloom,fireworks,newyear,night]=await (await get()).json()
+  assert.equal(moonbloom.owned,true)
   assert.equal(all.buyers,1)
   assert.equal(all.stars,5)
   assert.equal(night.owned,true)
@@ -100,7 +127,7 @@ async function run(){
   assert.equal((await get('?file=night')).status,403)
   assert.equal((await get('?file=all')).status,403)
   amount=2900
-  for(const [id,file] of [['fireworks','Fireworks'],['newyear','new%20year%20source%20code'],['night','Night-Wings'],['bloom','ASCII-Bloom'],['snow','December-Snow']]){
+  for(const [id,file] of [['moonbloom','Moonbloom'],['fireworks','Fireworks'],['newyear','new%20year%20source%20code'],['night','Night-Wings'],['bloom','ASCII-Bloom'],['snow','December-Snow']]){
     number++
     assert.equal((await post({action:'order',id})).status,200)
     const payment={id:'pay_'+number,order_id:'order_'+number}
@@ -109,11 +136,39 @@ async function run(){
     assert.equal((await get('?file=all')).status,403)
     assert.equal((await post({action:'rate',id,stars:4})).status,200)
   }
+  assert.equal(new Set(trios.map(t=>t.id)).size,20)
+  assert.ok(trios.every(t=>new Set(t.items.map(p=>p.id)).size===3 && t.price===49 && t.usdCents===349))
+  const id=trioId(['snow','moonbloom','bloom'])
+  assert.equal((await post({action:'order',id})).status,400) // already owns these
+  cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
+  for(const items of [['moonbloom'],['snow','night'],['night','night','snow'],['all','moonbloom','snow'],['vol01','bloom','night'],['snow','night','bloom','newyear']]){
+    for(const action of ['order','paypal-order'])assert.equal((await post({id:trioId(items),action})).status,400)
+  }
+  amount=4900
+  number++
+  const order=await post({action:'order',id,amount:1,items:['all']})
+  assert.equal((await order.json()).amount,4900)
+  const proof={action:'verify',id,razorpay_order_id:'order_'+number,razorpay_payment_id:'pay_'+number,razorpay_signature:sig('order_'+number+'|pay_'+number)}
+  const different=trioId(['bloom','night','snow'])
+  assert.equal((await post({...proof,id:different})).status,403)
+  assert.equal((await get('?file='+id)).status,403)
+  assert.equal((await post(proof)).status,200)
+  assert.equal((await post(proof)).status,200)
+  const stats=await (await get()).json()
+  assert.deepEqual(stats.filter(p=>p.owned).map(p=>p.id).sort(),[id,'moonbloom','snow','bloom'].sort())
+  for(const p of singles)assert.equal((await get('?file='+p.id)).status,['moonbloom','snow','bloom'].includes(p.id)?303:403)
+  for(const other of ['all','vol01',different])assert.equal((await get('?file='+other)).status,403)
+  assert.equal((await post({action:'order',id:different})).status,400)
+  await checkArchive(await get('?file='+id),id)
+  assert.equal((await post({action:'rate',id,stars:5})).status,200)
+  await hook({event:'refund.processed',payload:{refund:{entity:{payment_id:'pay_'+number}}}})
+  assert.equal((await get('?file='+id)).status,403)
+  assert.equal((await get('?file=moonbloom')).status,403)
   const ppHook=(event,signature='valid')=>POST(new NextRequest(url+'?webhook=paypal',{method:'POST',headers:{
     'paypal-transmission-id':'test','paypal-transmission-time':'test','paypal-transmission-sig':signature,
     'paypal-cert-url':'https://api.sandbox.paypal.com/test','paypal-auth-algo':'SHA256withRSA'
   },body:JSON.stringify(event)}))
-  for(const [id,value] of [['fireworks','1.49'],['newyear','1.49'],['night','1.49'],['all','4.49'],['vol01','7.99']]){
+  for(const [id,value] of [[different,'3.49'],['moonbloom','1.49'],['fireworks','1.49'],['newyear','1.49'],['night','1.49'],['all','4.49'],['vol01','7.99']]){
     cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
     assert.equal((await post({action:'paypal-order',id,amount:1})).status,200)
     const unit=ppOrder.purchase_units[0]
@@ -135,14 +190,19 @@ async function run(){
     if(id==='all')assert.equal((await ppHook(event)).status,200)
     assert.equal((await finish()).status,200)
     assert.equal((await finish()).status,200)
-    assert.equal((await get('?file='+id)).status,id==='all'?200:303)
+    if(id==='all'||id===different)await checkArchive(await get('?file='+id),id)
+    else assert.equal((await get('?file='+id)).status,303)
+    if(id===different){
+      assert.equal((await get('?file=night')).status,303)
+      assert.equal((await get('?file=moonbloom')).status,403)
+    }
     assert.equal((await get('?file='+(id==='vol01'?'night':'vol01'))).status,403)
     const capture=unit.payments.captures[0].id
     assert.equal((await ppHook({event_type:'PAYMENT.CAPTURE.REFUNDED',resource:{links:[{rel:'up',href:'https://api.sandbox.paypal.com/v2/payments/captures/'+capture}]}})).status,200)
     await ppHook(event)
     assert.equal((await get('?file='+id)).status,403)
   }
-  assert.equal(captures,5)
+  assert.equal(captures,7)
   await sql.close()
   console.log('Shop checks passed')
 }

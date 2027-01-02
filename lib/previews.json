@@ -23,6 +23,12 @@
     "avif": "/previews/bloom-240-427c6c8219ea.avif 240w, /previews/bloom-384-60d8caec6ce9.avif 384w, /previews/bloom-576-10fb92a01b15.avif 576w, /previews/bloom-768-a8397f34f992.avif 768w",
     "fallback": "/previews/bloom-384-7622acc7f676.webp"
   },
+  "/moonbloom.jpeg": {
+    "width": 1080,
+    "height": 1325,
+    "avif": "/previews/moonbloom-240-769ce69e649c.avif 240w, /previews/moonbloom-384-9478f514d111.avif 384w, /previews/moonbloom-576-a7c39dd62487.avif 576w, /previews/moonbloom-768-60a89dc974e2.avif 768w",
+    "fallback": "/previews/moonbloom-384-2369f64038d6.webp"
+  },
   "/fireworks.jpeg": {
     "width": 1080,
     "height": 1213,

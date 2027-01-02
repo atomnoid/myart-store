@@ -1,7 +1,8 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto'
-import {configured,db,download,bundleStream} from '../../../lib/cloud'
-import {type Stats,products,included} from '../../../lib/products'
+import {configured,db,download} from '../../../lib/cloud'
+import {bundleStream} from '../../../lib/archive'
+import {type Stats,products,catalog,contents,included,trios} from '../../../lib/products'
 import {paypalReady,createPaypal,settlePaypal,paypalHook} from '../../../lib/paypal'
 
 export const runtime='nodejs'
@@ -28,18 +29,21 @@ export async function GET(req:NextRequest){
   const id=req.nextUrl.searchParams.get('file')
   try{
     if(id!==null){
-      const p=products.find(x=>x.id===id)
+      const p=catalog.find(x=>x.id===id)
       if(!p || !owner || !owns(await db('stats',{owner}),id))return error('Purchase required',403)
-      const target=await download(p.file)
-      if(Array.isArray(target))return new Response(await bundleStream(target),{headers:{
-        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="All-5.zip"'
+      const items=contents(id)
+      if(items.length>1)return new Response(bundleStream(items.map(x=>x.file)),{headers:{
+        ...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="'+p.file+'.zip"'
       }})
-      return new Response(null,{status:303,headers:{...headers,Location:target}})
+      return new Response(null,{status:303,headers:{...headers,Location:await download(p.file)}})
     }
     const records:Stats[]=configured?await db('stats',{owner}):[]
-    const res=json(products.map(({id})=>{
+    const purchased=trios.filter(t=>owns(records,t.id))
+    const res=json([...products,...purchased].map(({id})=>{
       const record=records.find(s=>s.id===id)
-      return {id,buyers:record?.buyers??0,stars:record?.stars??null,mine:record?.mine??null,
+      const picked=records.filter(r=>r.id.startsWith('pick-') && r.id!==id && included(r.id,id))
+      const buyers=picked.reduce((n,r)=>n+r.buyers,record?.buyers??0)
+      return {id,buyers,stars:record?.stars??null,mine:record?.mine??null,direct:!!record?.owned,
         owned:owns(records,id),paypal:configured&&paypalReady,
         international:!!req.headers.get('cf-ipcountry') && req.headers.get('cf-ipcountry')!=='IN'}
     }))
@@ -109,7 +113,7 @@ export async function POST(req:NextRequest){
         return item?json({item}):error('Payment has not been confirmed. Check downloads before paying again.',409)
       }catch{return error('PayPal confirmation pending. Check your downloads shortly.',503)}
     }
-    const p=products.find(x=>x.id===body.id)
+    const p=catalog.find(x=>x.id===body.id)
     if(!p)return error('Unknown product')
     if(body.action==='rate'){
       if(!Number.isInteger(body.stars)||body.stars<1||body.stars>5)return error('Invalid rating')
@@ -123,9 +127,14 @@ export async function POST(req:NextRequest){
       if(typeof o!=='string'||typeof pay!=='string'||!signed(o+'|'+pay,s,secret))return error('Invalid signature',403)
       return await reconcile(pay,o,owner,p.id,s)
     }
-    if((!paypal && body.action!=='order')||owns(await db('stats',{owner}),p.id))return error('Order unavailable')
+    if(!paypal && body.action!=='order')return error('Order unavailable')
+    const records:Stats[]=await db('stats',{owner})
+    if(owns(records,p.id))return error('Order unavailable')
+    const items=contents(p.id)
+    if('items' in p && items.some(item=>owns(records,item.id)))
+      return error('You already own one of these designs. Choose another.')
     if(!await db('limit',{owner}))return error('Try again in a minute.',429)
-    await Promise.all(products.filter(x=>included(p.id,x.id)).map(x=>download(x.file)))
+    await Promise.all(items.map(x=>download(x.file)))
     if(paypal){
       try{return json(await createPaypal(p,owner))}
       catch(e){

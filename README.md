@@ -8,8 +8,10 @@ The project root is myart-store (the directory with package.json). Use Node 24 a
 
 1. Run supabase/setup.sql in the project SQL Editor. Keep the Data API enabled for the public schema. The drift schema stays private. Only service_role can execute public.drift_shop.
 2. Copy the project URL and a server-side sb_secret_ key into SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local. Use .env.example as the template on new machines. Never use NEXT_PUBLIC_ for these keys.
-3. On the computer with private/All-5.zip, private/Fireworks.zip, private/new year source code.zip, private/Creative-Coding-Vol-01.zip, private/ASCII-Bloom.zip, private/Night-Wings.zip and private/December-Snow.zip, run npm run upload. This creates a private drift-files bucket and skips existing same-size files. The uploader splits All-5.zip into two private parts for the server to stream in order. Check that both parts and all six standalone ZIPs appear at its root and keep the bucket private. Do not grant anonymous read policies. If an upload fails, check the project upload limit and use the Storage dashboard for the missing file.
+3. Place Moonbloom.zip, Fireworks.zip, new year source code.zip, Creative-Coding-Vol-01.zip, ASCII-Bloom.zip, Night-Wings.zip and December-Snow.zip in private/. Run npm run upload to populate the private drift-files bucket. To add just one file to an existing store, use `npm run upload -- Moonbloom.zip`. The uploader skips same-size files and generates lib/archives.json with sizes and checksums. Verify the remote files with `node --env-file=.env.local scripts/check-live.mjs` and commit the updated manifest with the code. Keep the bucket private. Do not grant anonymous read policies.
 4. Existing local SQLite records are not imported. Keep backups. The app uses separate test and live records based on the Razorpay key prefix.
+
+Any 3 orders store the three sorted single-product IDs as one catalog ID. The server resolves each paid order to its files and streams them in a single ZIP. All 6 uses the original all ID, so existing full-bundle buyers get the new design as well. Keep product IDs stable so older orders keep working.
 
 ## 2. Deploy
 

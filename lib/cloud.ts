@@ -21,26 +21,5 @@ async function sign(name:string){
   return url.href
 }
 export function download(file:string){
-  return file==='All-5'
-    ?Promise.all(['All-5.part1','All-5.part2'].map(sign))
-    :sign(file+'.zip')
-}
-
-// Start both signed requests before expiry. Forward chunks without buffering the archive.
-export async function bundleStream(urls:string[]){
-  const parts=await Promise.all(urls.map(url=>fetch(url,{cache:'no-store',redirect:'manual'})))
-  if(parts.some(r=>r.status!==200||!r.body))throw Error('Bundle unavailable')
-  const readers=parts.map(r=>r.body!.getReader())
-  let index=0
-  return new ReadableStream<Uint8Array>({
-    async pull(controller){
-      while(index<readers.length){
-        const {value,done}=await readers[index].read()
-        if(!done){controller.enqueue(value);return}
-        index++
-      }
-      controller.close()
-    },
-    async cancel(){await Promise.allSettled(readers.map(r=>r.cancel()))}
-  })
+  return sign(file+'.zip')
 }

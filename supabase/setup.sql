@@ -37,7 +37,10 @@ begin
     return result;
   when 'owns' then
     return to_jsonb(exists(select from drift.orders where mode=m and owner=who
-      and (item=product or (item='all' and product in ('night','bloom','snow','newyear','fireworks'))) and state='paid'));
+      and state='paid' and (item=product or (
+        product in ('night','bloom','snow','newyear','fireworks','moonbloom')
+        and (item='all' or (item like 'pick-%' and product=any(string_to_array(item,'-'))))
+      ))));
   when 'rate' then
     insert into drift.ratings select m,who,product,(args->>'stars')::int
       where exists(select from drift.orders where mode=m and owner=who and item=product and state='paid')

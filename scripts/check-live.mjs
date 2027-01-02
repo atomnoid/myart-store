@@ -17,13 +17,9 @@ await check('Private bucket and file sizes',async()=>{
   assert.equal((await bucket.json()).public,false)
   const list=await fetch(storage+'object/list/drift-files',{headers,method:'POST',body:JSON.stringify({prefix:''})})
   const files=await list.json()
-  for(const file of ['All-5','Fireworks','new year source code','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
+  for(const file of ['Moonbloom','Fireworks','new year source code','ASCII-Bloom','Night-Wings','December-Snow','Creative-Coding-Vol-01']){
     const data=await readFile(new URL('../private/'+file+'.zip',import.meta.url))
-    if(file==='All-5'){
-      const mid=Math.ceil(data.length/2)
-      await verify('All-5.part1',data.subarray(0,mid))
-      await verify('All-5.part2',data.subarray(mid))
-    }else await verify(file+'.zip',data)
+    await verify(file+'.zip',data)
   }
   async function verify(name,data){
     console.log('Verifying',name)
@@ -51,7 +47,7 @@ await check('Webhook secret matches production',async()=>{
   console.log('Webhook status',response.status)
   assert.equal((await response.json()).ignored,true)
 })
-if(process.argv.includes('--order'))for(const [id,amount] of Object.entries({vol01:19900,all:5900,fireworks:2900,night:2900}))await check('Unpaid order '+id,async()=>{
+if(process.argv.includes('--order'))for(const [id,amount] of Object.entries({vol01:19900,all:5900,moonbloom:2900,'pick-bloom-fireworks-moonbloom':4900}))await check('Unpaid order '+id,async()=>{
   const res=await fetch(api)
   const cookie=res.headers.getSetCookie().find(s=>s.startsWith('__Host-drift='))?.split(';')[0]
   console.log('Secure cookie',!!cookie)

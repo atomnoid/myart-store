@@ -1,6 +1,6 @@
 ﻿import {randomUUID} from 'node:crypto'
 import {db} from './cloud'
-import {products} from './products'
+import {catalog} from './products'
 
 const live=process.env.PAYPAL_MODE==='live'
 const sandbox=process.env.PAYPAL_MODE==='sandbox'
@@ -40,7 +40,7 @@ async function connect(){
   }
 }
 type Call=Awaited<ReturnType<typeof connect>>
-export async function createPaypal(p:typeof products[number],owner:string){
+export async function createPaypal(p:typeof catalog[number],owner:string){
   const call=await connect()
   const order=await call('/v2/checkout/orders',{
     intent:'CAPTURE',
@@ -59,7 +59,7 @@ export async function settlePaypal(id:string,owner?:string,connection?:Call){
   if(!valid(id))return null
   const row=await db('lookup',{id:orderKey(id)})
   if(!row|| (owner!==undefined && row.owner!==owner)||row.state==='refunded')return null
-  const p=products.find(product=>product.id===row.item)
+  const p=catalog.find(product=>product.id===row.item)
   if(!p || row.amount!==p.usdCents)return null
   const call=connection||await connect()
   const path='/v2/checkout/orders/'+id

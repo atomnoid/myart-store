@@ -1,6 +1,6 @@
 'use client'
-import {useState,useEffect,useRef} from 'react'
-import {products,originals,volume,included,type Stats} from '../lib/products'
+import {Fragment,useState,useEffect,useRef} from 'react'
+import {catalog,originals,volume,singles,contents,trios,trioId,anyThree,type Stats} from '../lib/products'
 import previews from '../lib/previews.json'
 
 const bannerSizes='(max-width:560px) calc(100vw - 30px), (max-width:742px) calc(100vw - 50px), 692px'
@@ -19,7 +19,7 @@ function Preview({src,alt,active}:{src:string,alt:string,active?:boolean}){
 declare global {
   interface Window {Razorpay?:new(options:Record<string,unknown>)=>{open():void}}
 }
-const slides=originals.slice(1)
+const slides=singles
 const api='/api/shop'
 const liveStore='https://store.clouddrift-codes.workers.dev'
 // Seller-reported minimum sales on other platforms. Never grant access from these figures.
@@ -32,11 +32,11 @@ function Globe(){
 function Arrow(){
   return <svg viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
 }
-function Price({item,dollars}:{item:typeof products[number],dollars:boolean}){
+function Price({item,dollars}:{item:typeof catalog[number],dollars:boolean}){
   const combo=item.id==='all'
   const pack=item.id===volume.id
   const now=dollars?item.usdCents:item.price
-  const list=combo?originals.slice(1).reduce((sum,p)=>sum+(dollars?p.usdCents:p.price),0)
+  const list=combo?singles.reduce((sum,p)=>sum+(dollars?p.usdCents:p.price),0)
     :pack?(dollars?999:volume.mrp):(dollars?199:39)
   const money=(n:number)=>dollars?usd(n):'₹'+n
   return <div className="price">
@@ -94,7 +94,13 @@ export default function Store(){
   const [selected,select]=useState('')
   const modal=useRef<HTMLDialogElement>(null)
   const confirmBuy=useRef<HTMLDialogElement>(null)
-  const product=products.find(p=>p.id===selected)
+  const product=catalog.find(p=>p.id===selected)
+  const purchase=stats.find(s=>s.id===selected)
+  const [picks,setPicks]=useState<string[]>([])
+  const chosen=picks.map(id=>singles.find(p=>p.id===id)!)
+  const trio=trios.find(t=>t.id===trioId(picks))
+  const myTrios=trios.filter(t=>stats.some(s=>s.id===t.id&&s.owned))
+  const canPick=stats.length===0||singles.filter(p=>!stats.find(s=>s.id===p.id)?.owned).length>=3
   const rating=stats.find(s=>s.id===selected)?.mine
   const pack=stats.find(s=>s.id===volume.id)
   const [currency,setCurrency]=useState<'INR'|'USD'|null>(null)
@@ -105,19 +111,32 @@ export default function Store(){
     try{sessionStorage.setItem('drift.dismissed','1')}catch{}
   }
   const dollars=!!pack?.paypal && (process.env.NEXT_PUBLIC_LOCAL_TEST==='1'||(currency?currency==='USD':!!pack.international))
-  const price=(p:typeof products[number])=>dollars?usd(p.usdCents):'₹'+p.price
+  const price=(p:typeof anyThree)=>dollars?usd(p.usdCents):'₹'+p.price
+  const savings=price({price:singles[0].price*3-anyThree.price,usdCents:singles[0].usdCents*3-anyThree.usdCents})
+  function togglePick(id:string){
+    if(busy)return
+    dismiss()
+    setPicks(current=>current.includes(id)?current.filter(x=>x!==id):current.length<3?[...current,id]:current)
+  }
   function choose(value:'INR'|'USD'){
     dismiss()
     setCurrency(value)
     try{localStorage.setItem('drift.currency',value)}catch{}
   }
   async function refresh(){
-    try{setStats(await request())}catch{notify('Store unavailable. Refresh to retry.')}
+    try{
+      const next:Stats[]=await request()
+      setStats(next)
+      const available=singles.filter(p=>!next.some(s=>s.id===p.id&&s.owned))
+      setPicks(ids=>available.length<3?[]:ids.filter(id=>available.some(p=>p.id===id)))
+    }catch{notify('Store unavailable. Refresh to retry.')}
   }
   useEffect(()=>{
     try{
       const saved=localStorage.getItem('drift.currency')
       if(saved==='USD'||saved==='INR')setCurrency(saved)
+      const stored=JSON.parse(sessionStorage.getItem('drift.picks')||'[]')
+      if(Array.isArray(stored))setPicks([...new Set<string>(stored.filter(id=>singles.some(p=>p.id===id)))].slice(0,3))
     }catch{}
     const params=new URLSearchParams(location.search)
     if(!localTest&&!params.has('paypal')&&!location.hash){
@@ -134,7 +153,7 @@ export default function Store(){
           .finally(()=>setBusy(''))
       }else notify('PayPal checkout cancelled.')
     }
-    const target=products.find(p=>location.hash==='#buy-'+p.id)
+    const target=catalog.find(p=>location.hash==='#buy-'+p.id)
     if(target && location.origin===liveStore){
       const requested=params.get('currency')
       if(requested==='INR'||requested==='USD')choose(requested)
@@ -147,8 +166,11 @@ export default function Store(){
     const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
     return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
   },[])
+  useEffect(()=>{
+    if(stats.length)try{sessionStorage.setItem('drift.picks',JSON.stringify(picks))}catch{}
+  },[picks,stats])
   function show(id:string){dismiss();select(id);modal.current?.showModal()}
-  async function buy(p:typeof products[number]){
+  async function buy(p:typeof catalog[number]){
     if(busy)return
     dismiss()
     if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&process.env.NEXT_PUBLIC_LOCAL_TEST!=='1'){
@@ -233,26 +255,71 @@ export default function Store(){
       </article>
       {originals.map((p,i)=>{
       const s=stats.find(x=>x.id===p.id)
-      return <article key={p.id} className={p.id}>
+      const picked=picks.includes(p.id)
+      const count=(previousSales[p.id]??0)+(s?.buyers??0)
+      return <Fragment key={p.id}>
+        {i===1&&myTrios.map(t=><button className="my-trio" key={t.id} onClick={()=>show(t.id)}>
+          <span>Your 3 designs<strong>{t.items.map(item=>item.name).join(' · ')}</strong></span>
+          Downloads ↓
+        </button>)}
+        {i===1&&canPick&&<section className="pick-offer" aria-labelledby="pick-title">
+          <svg viewBox="0 0 60 54" aria-hidden="true">
+            <rect x="7" y="9" width="28" height="38" rx="6" fill="#9bebe0" transform="rotate(-18 21 28)"/>
+            <rect x="25" y="9" width="28" height="38" rx="6" fill="#ffcf55" transform="rotate(18 39 28)"/>
+            <rect x="15" y="5" width="30" height="41" rx="6" fill="#6039dc" stroke="white" strokeWidth="2"/>
+            <path d="M30 13Q31 24 41 25Q31 26 30 37Q29 26 19 25Q29 24 30 13" fill="white"/>
+          </svg>
+          <div><h2 id="pick-title">Get any 3 at <strong>{price(anyThree)}</strong> only</h2>
+          <p>Tap <b>+</b> on three designs below</p></div>
+          <span>Save {savings}</span>
+        </section>}
+      <article className={p.id+(picked?' picked':'')}>
         <div className="art">
           {i?<Preview src={p.image} alt={p.id==='newyear'?'2027 fireworks over a city skyline':p.name}/>:<Carousel/>}
-          {i<3 && <b>{i?'New':'5 in 1'}</b>}
+          {i<4 && <b>{i?'New':singles.length+' in 1'}</b>}
+          {i>0&&canPick&&!s?.owned&&<button className="pick" aria-pressed={picked}
+            aria-label={(picked?'Remove ':'Add ')+p.name+(picked?' from':' to')+' Any 3'}
+            disabled={!s||!!busy||(!picked&&picks.length===3)} onClick={()=>togglePick(p.id)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={picked?'M5 12l5 5 9-10':'M5 12h14M12 5v14'}/>
+            </svg>
+          </button>}
         </div>
         <div className="info">
-          <h2>{i?p.name:'All 5 Animations'}</h2>
+          <h2>{i?p.name:p.name+' Animations'}</h2>
           <div className="stats">
-            <div>{(previousSales[p.id]??0)+(s?.buyers??0)}+ bought</div>
-            {(s?.stars!=null||p.id!=='newyear')&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
+            <div>{count?count+'+ bought':'Full source code'}</div>
+            {(s?.stars!=null||!['newyear','moonbloom'].includes(p.id))&&<div>{s?.stars!=null?'Buyers':'Creator'} <span>★</span> {s?.stars?.toFixed(1)??(p.id==='snow'?'4.8':'5.0')}</div>}
           </div>
           <Price item={p} dollars={dollars}/>
           <button className="cta" disabled={!s||!!busy} onClick={()=>s?.owned?show(p.id):buy(p)}>
-            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?'Buy code':'Buy all 5'} <Arrow/></>}
+            {s?.owned?'Downloads ↓':busy===p.id?'Opening…':<>{i?(picks.length?'Buy single':'Buy code'):'Buy all '+singles.length} <Arrow/></>}
           </button>
-          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>5 ZIPs · One download</small>}
+          {p.demo?<a className="demo" href={p.demo} target="_blank" rel="noreferrer">▷ Watch demo</a>:<small>{i?'Demo coming soon':singles.length+' ZIPs · One download'}</small>}
         </div>
       </article>
+      </Fragment>
     })}</main>
-    <footer>No signup · Payments via {dollars?'PayPal':'Razorpay'}</footer>
+    <footer className={picks.length?'with-ribbon':''}>No signup · Payments via {dollars?'PayPal':'Razorpay'}</footer>
+    {picks.length>0&&canPick&&<aside className="ribbon" aria-label="Any 3 checkout">
+      <div className="ribbon-top">
+        <strong role="status">{picks.length}/3 selected · {trio?'You save '+savings:'Pick '+(3-picks.length)+' more'}</strong>
+        <button disabled={!!busy} onClick={()=>setPicks([])}>Clear</button>
+      </div>
+      <div className="ribbon-row">
+        <div className="slots">
+          {[0,1,2].map(i=>chosen[i]?
+            <button key={chosen[i].id} disabled={!!busy} onClick={()=>togglePick(chosen[i].id)}
+              title={chosen[i].name} aria-label={'Remove '+chosen[i].name}>
+              <img src={previews[chosen[i].image as keyof typeof previews].fallback} alt={chosen[i].name}/>
+              <span aria-hidden="true">×</span>
+            </button>:<span key={i} aria-hidden="true">+</span>)}
+        </div>
+        <button className="cta" disabled={!trio||!stats.length||!!busy} onClick={()=>trio&&buy(trio)}>
+          {trio&&busy===trio.id?'Opening…':<>Checkout · {price(anyThree)} <Arrow/></>}
+        </button>
+      </div>
+    </aside>}
     <dialog ref={confirmBuy}>
       <button className="close" aria-label="Close" onClick={()=>confirmBuy.current?.close()}>×</button>
       <h2>{product?.name}</h2>
@@ -268,10 +335,15 @@ export default function Store(){
       <button className="close" aria-label="Close" onClick={()=>modal.current?.close()}>×</button>
       <h2>{product?.name}</h2>
       <p>Save your files now. You can return on this browser while your purchase cookie is saved.</p>
-      {products.filter(p=>included(selected,p.id)).map(p=>
-        <a key={p.id} className={p.id===selected?'cta':'single'} href={api+'?file='+p.id} download>Download {p.name} ↓</a>)}
-      <h3>{rating?'Your rating':'Rate this purchase'}</h3>
-      {[1,2,3,4,5].map(n=><button key={n} className={'star '+(n<=(rating||0)?'lit':'')} onClick={()=>rate(n)} aria-label={n+' stars'}>★</button>)}
+      {product&&<a className="cta" href={api+'?file='+selected} download>
+        {contents(selected).length>1?'Download all '+contents(selected).length:'Download '+product.name} ↓
+      </a>}
+      {contents(selected).filter(p=>p.id!==selected).map(p=>
+        <a key={p.id} className="single" href={api+'?file='+p.id} download>Download {p.name} ↓</a>)}
+      {purchase?.direct&&<>
+        <h3>{rating?'Your rating':'Rate this purchase'}</h3>
+        {[1,2,3,4,5].map(n=><button key={n} className={'star '+(n<=(rating||0)?'lit':'')} onClick={()=>rate(n)} aria-label={n+' stars'}>★</button>)}
+      </>}
     </dialog>
   </>
 }

@@ -1,6 +1,6 @@
 # International checkout
 
-Razorpay stays in INR. PayPal collects USD 1.49 per animation, USD 4.49 for All 5, or USD 7.99 for Volume 01. Prices are stored as integer cents in lib/products.ts. The two bundles are separate. The 16 earlier offline Volume 01 sales affect display only.
+Razorpay stays in INR. PayPal collects USD 1.49 per animation, USD 3.49 for Any 3, USD 4.49 for All 6, or USD 7.99 for Volume 01. Prices are stored as integer cents in lib/products.ts. Volume 01 is sold separately. The 16 earlier offline Volume 01 sales affect display only.
 
 ## Sandbox on this computer
 
