@@ -1,6 +1,6 @@
 'use client'
 import {Fragment,useState,useEffect,useRef} from 'react'
-import {catalog,originals,volume,singles,contents,trios,trioId,anyThree,type Stats} from '../lib/products'
+import {catalog,originals,volume,singles,contents,trios,trioId,anyThree,availableForTrio,type Stats} from '../lib/products'
 import previews from '../lib/previews.json'
 import {BundleDownload} from './bundle-download'
 
@@ -90,6 +90,8 @@ function Carousel(){
 }
 export default function Store(){
   const [stats,setStats]=useState<Stats[]>([])
+  const [loadFailed,setLoadFailed]=useState(false)
+  const refreshVersion=useRef(0)
   const [busy,setBusy]=useState('')
   const [message,notify]=useState('')
   const [selected,select]=useState('')
@@ -101,7 +103,8 @@ export default function Store(){
   const chosen=picks.map(id=>singles.find(p=>p.id===id)!)
   const trio=trios.find(t=>t.id===trioId(picks))
   const myTrios=trios.filter(t=>stats.some(s=>s.id===t.id&&s.owned))
-  const canPick=stats.length===0||singles.filter(p=>!stats.find(s=>s.id===p.id)?.owned).length>=3
+  const available=availableForTrio(stats)
+  const canPick=available.length>=3
   const rating=stats.find(s=>s.id===selected)?.mine
   const pack=stats.find(s=>s.id===volume.id)
   const [currency,setCurrency]=useState<'INR'|'USD'|null>(null)
@@ -125,12 +128,18 @@ export default function Store(){
     try{localStorage.setItem('drift.currency',value)}catch{}
   }
   async function refresh(){
+    const version=++refreshVersion.current
     try{
       const next:Stats[]=await request()
+      if(version!==refreshVersion.current)return
+      if(!Array.isArray(next)||!singles.every(p=>next.some(s=>s.id===p.id)))throw Error('Incomplete catalog')
+      setLoadFailed(false)
       setStats(next)
-      const available=singles.filter(p=>!next.some(s=>s.id===p.id&&s.owned))
-      setPicks(ids=>available.length<3?[]:ids.filter(id=>available.some(p=>p.id===id)))
-    }catch{notify('Store unavailable. Refresh to retry.')}
+      const eligible=availableForTrio(next)
+      setPicks(ids=>eligible.length<3?[]:ids.filter(id=>eligible.some(p=>p.id===id)))
+    }catch{
+      if(version===refreshVersion.current)setLoadFailed(true)
+    }
   }
   useEffect(()=>{
     try{
@@ -163,9 +172,15 @@ export default function Store(){
       confirmBuy.current?.showModal()
     }
     refresh()
+    function restore(event:PageTransitionEvent){if(event.persisted)refresh()}
+    window.addEventListener('pageshow',restore)
     window.addEventListener('focus',refresh)
     const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
-    return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener('focus',refresh)
+      window.removeEventListener('pageshow',restore)
+    }
   },[])
   useEffect(()=>{
     if(stats.length)try{sessionStorage.setItem('drift.picks',JSON.stringify(picks))}catch{}
@@ -265,7 +280,7 @@ export default function Store(){
           <span>Your 3 designs<strong>{t.items.map(item=>item.name).join(' · ')}</strong></span>
           Downloads ↓
         </button>)}
-        {i===1&&canPick&&<section className="pick-offer" aria-labelledby="pick-title">
+        {i===1&&<section className="pick-offer" aria-labelledby="pick-title">
           <svg viewBox="0 0 60 54" aria-hidden="true">
             <rect x="7" y="9" width="28" height="38" rx="6" fill="#9bebe0" transform="rotate(-18 21 28)"/>
             <rect x="25" y="9" width="28" height="38" rx="6" fill="#ffcf55" transform="rotate(18 39 28)"/>
@@ -273,8 +288,13 @@ export default function Store(){
             <path d="M30 13Q31 24 41 25Q31 26 30 37Q29 26 19 25Q29 24 30 13" fill="white"/>
           </svg>
           <div><h2 id="pick-title">Get any 3 at <strong>{price(anyThree)}</strong> only</h2>
-          <p>Tap <b>+</b> on three designs below</p></div>
-          <span>Save {savings}</span>
+          <p>{loadFailed&&!stats.length?'Couldn’t load your designs.':
+            canPick?<>Tap <b>+</b> on three designs below</>:
+            available.length===0?'You already own all '+singles.length+' designs.':
+            'You need 3 unowned designs. Only '+available.length+' left.'}</p></div>
+          {loadFailed&&!stats.length?<button className="pick-retry" onClick={refresh}>Retry</button>:
+            canPick?<span>Save {savings}</span>:
+            <span>{singles.length-available.length}/{singles.length} owned</span>}
         </section>}
       <article className={p.id+(picked?' picked':'')}>
         <div className="art">

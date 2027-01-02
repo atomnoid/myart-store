@@ -32,3 +32,8 @@ export function included(purchase:string,item:string){
   return purchase===item || contents(purchase).some(p=>p.id===item)
 }
 export type Stats = {id:string, buyers:number, stars:number|null, mine:number|null, owned:boolean, direct?:boolean, paypal?:boolean, international?:boolean}
+
+// Ownership limits what can be bought, never whether the offer is shown.
+export function availableForTrio(stats:Stats[]){
+  return singles.filter(p=>!stats.some(s=>s.owned && included(s.id,p.id)))
+}

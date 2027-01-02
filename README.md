@@ -32,6 +32,8 @@ Enable automatic capture. In Razorpay configure https://YOUR-DOMAIN/api/shop?web
 
 Use npm test for offline Postgres tests with simulated payment and storage APIs. Use npm run build to verify the production build. Test an actual Razorpay test-mode order on the deployed domain. Check the ZIP contents, a repeat visit, rating, refund and a blocked download from a private window. Repeat webhook configuration in live mode and redeploy with the live keys and webhook secret.
 
+After a production build, run `npm run test:offer` to exercise Any 3 in Chromium, Firefox and WebKit. Install the test browsers once with `npx playwright-core install chromium firefox webkit` or set `TEST_BROWSER` to an installed Chromium browser for `npm run test:offer -- chromium`. The suite uses the local build and simulated orders. It checks banner visibility and checkout eligibility separately, including returning buyers, currency selection, restored tabs, blocked storage and an API outage.
+
 The browser cookie lasts up to 400 days. Clearing it or switching browsers loses access. Buyers should save their files. Bundle purchases unlock all archives but count and accept ratings only on the bundle. Refunds including partial refunds revoke future downloads. Previously issued links expire after 90 seconds. Downloaded copies cannot be revoked.
 
 For local development use npm run dev with SITE_ORIGIN=http://localhost:3000 and test credentials. Cards add seller-reported off-site sales to the store count. Creator scores are separate from verified buyer ratings.

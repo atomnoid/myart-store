@@ -8,7 +8,7 @@ Object.assign(process.env,{PAYPAL_MODE:'sandbox',PAYPAL_SANDBOX_CLIENT_ID:'sandb
 Object.assign(process.env,{SUPABASE_URL:'https://mock.test',SUPABASE_SECRET_KEY:'mock',RAZORPAY_KEY_ID:'rzp_test_mock',RAZORPAY_KEY_SECRET:'mock',RAZORPAY_WEBHOOK_SECRET:'hooks',SITE_ORIGIN:'http://localhost:3000'})
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,file)
 const {GET,POST}=require('../app/api/shop/route.ts')
-const {singles,trios,trioId,contents}=require('../lib/products.ts')
+const {singles,trios,trioId,contents,availableForTrio}=require('../lib/products.ts')
 const {prepareBundle,PurchaseRequired}=require('../lib/prepare-bundle.ts')
 const manifest=require('../lib/archives.json')
 const fixture=name=>Buffer.from('PK\x03\x04'+name)
@@ -79,6 +79,12 @@ global.fetch=async (u,options)=>{
 }
 const sig=(s,k='mock')=>createHmac('sha256',k).update(s).digest('hex')
 async function run(){
+  assert.deepEqual(availableForTrio([]),singles)
+  assert.deepEqual(availableForTrio([{id:'vol01',owned:true}]),singles)
+  assert.deepEqual(availableForTrio([{id:'all',owned:true}]),[])
+  for(const trio of trios){
+    assert.deepEqual(availableForTrio([{id:trio.id,owned:true}]),singles.filter(p=>!trio.items.includes(p)))
+  }
   await sql.exec('create role anon; create role authenticated; create role service_role;')
   await sql.exec(fs.readFileSync('supabase/setup.sql','utf8'))
   let cookie=(await GET(new NextRequest(url))).headers.get('set-cookie').split(';')[0]
@@ -137,6 +143,7 @@ async function run(){
   await post({action:'rate',stars:4})
   await post({action:'rate',stars:5})
   const [all,moonbloom,fireworks,newyear,night]=await (await get()).json()
+  assert.equal(availableForTrio(await (await get()).json()).length,0)
   assert.equal(moonbloom.owned,true)
   assert.equal(all.buyers,1)
   assert.equal(all.stars,5)
@@ -193,6 +200,7 @@ async function run(){
   assert.equal((await post(proof)).status,200)
   assert.equal((await post(proof)).status,200)
   const stats=await (await get()).json()
+  assert.equal(availableForTrio(stats).length,3)
   assert.deepEqual(stats.filter(p=>p.owned).map(p=>p.id).sort(),[id,'moonbloom','snow','bloom'].sort())
   for(const p of singles)assert.equal((await get('?file='+p.id)).status,['moonbloom','snow','bloom'].includes(p.id)?303:403)
   for(const other of ['all','vol01',different])assert.equal((await get('?file='+other)).status,403)
